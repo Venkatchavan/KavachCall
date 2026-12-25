@@ -1,0 +1,127 @@
+/* The layout uses Streamlit's native widgets and their keyboard focus states. */
+:root {
+  --ink: #162e34;
+  --forest: #086857;
+  --muted: #526a70;
+  --rule: #dce7e3;
+  --mint: #e4f5ed;
+}
+[data-testid="stHeader"] {background: transparent;}
+[data-testid="stMainBlockContainer"] {
+  max-width: 1220px;
+  padding: 2.75rem clamp(1.4rem, 4.6vw, 5rem) 3rem;
+}
+[data-testid="stSidebar"] {border-right: 1px solid var(--rule);}
+[data-testid="stSidebarContent"] {background-color: #fff;}
+[data-testid="stSidebarUserContent"] {padding-top: 0;}
+[data-testid="stSidebar"] hr {margin: .45rem 0;}
+[data-testid="stCaptionContainer"] {opacity: 1;}
+[data-testid="stCaptionContainer"] p, .quiet {color: var(--muted); line-height: 1.5;}
+.masthead, .brand, .request, .score, .counters, .telemetry h3 {
+  display: flex; align-items: center; justify-content: space-between;
+}
+.masthead {margin: 0 0 .6rem;}
+.masthead h1, h2.preferences, .telemetry h3, .score h3, .empty-result h3 {margin: 0;}
+.mark {
+  width: 40px; height: 44px; position: relative; background: var(--forest);
+  clip-path: polygon(50% 0, 97% 17%, 95% 52%, 88% 68%, 73% 84%, 50% 99%, 27% 84%, 12% 68%, 5% 52%, 3% 17%);
+}
+.mark::after {
+  content: ""; position: absolute; width: 46%; height: 25%; left: 26%; top: 29%;
+  border: solid white; border-width: 0 0 4px 4px; transform: rotate(-45deg);
+}
+.brand {gap: .6rem;}
+.brand h1 {font-size: 1.7rem; letter-spacing: -.065rem; font-weight: 750; padding: 0;}
+.brand span {color: var(--forest);}
+.masthead a, .masthead a:visited {
+  color: var(--forest); font-size: .9rem; font-weight: 550; text-decoration: none;
+  border-radius: 2rem; padding: .55rem .95rem; background: var(--mint);
+}
+.masthead a:hover {background: #d4eee3;}
+[data-testid="stTabs"] [role="tablist"] {
+  gap: .25rem; padding: .3rem; border: 1px solid var(--rule);
+  border-radius: 1rem; background: #eaf0ee; height: auto;
+}
+[data-testid="stTabs"] [role="tab"] {
+  flex: 1 0 auto; justify-content: center; padding: .65rem 1rem;
+  background: transparent; color: #52676a; height: 2.95rem; border-radius: .72rem;
+}
+[data-testid="stTabs"] [role="tab"] p {font-size: .98rem; font-weight: 600;}
+[data-testid="stTabs"] [role="tab"][aria-selected="true"] {
+  background: white; color: var(--forest); box-shadow: 0 1px 4px #18423117;
+}
+[data-testid="stTabs"] [data-baseweb="tab-highlight"],
+[data-testid="stTabs"] [data-baseweb="tab-border"] {display: none;}
+[role="tabpanel"] {padding-top: .5rem;}
+[role="tabpanel"] h2 {font-size: clamp(1.65rem, 3vw, 2.15rem); letter-spacing: -.045rem; padding-bottom: .25rem;}
+[role="tabpanel"] h3 {font-size: 1.2rem; line-height: 1.35; padding: 0; letter-spacing: -.02rem;}
+[role="tabpanel"] [data-testid="stHorizontalBlock"] {align-items: flex-start;}
+[class*="_card"], .st-key-training_results {
+  background: #fff; border-radius: 1.1rem; border: 1px solid var(--rule);
+  padding: clamp(1rem, 2vw, 1.65rem); box-shadow: 0 3px 9px #1f463f05;
+}
+[role="tabpanel"] [data-testid="stButton"] button,
+[role="tabpanel"] [data-testid="stDownloadButton"] button {min-height: 2.75rem; font-weight: 600;}
+[role="tabpanel"] textarea {line-height: 1.55;}
+[role="tabpanel"] [data-testid="stCaptionContainer"] p {font-size: .87rem;}
+[role="tabpanel"] [data-testid="stWidgetLabel"] p {font-weight: 560;}
+.empty-result {
+  display: flex; align-items: center; flex-direction: column; justify-content: center;
+  min-height: 320px; text-align: center; padding: 1.25rem;
+  border-radius: .9rem; background: radial-gradient(ellipse at 50% 36%,#edf8f3,transparent 65%);
+}
+.empty-result h3 {margin: 2rem 0 0;}
+.empty-result p {font-size: .93rem; line-height: 1.55; max-width: 275px; color: var(--muted); margin: .55rem 0 0;}
+.lens {
+  position: relative; background: #fff; border: 2px solid #85b8ad; border-radius: .65rem;
+  width: 68px; height: 78px; padding: 17px 10px; transform: rotate(-8deg); box-shadow: 0 5px 0 #d4ebe3;
+}
+.lens i {display: block; border-radius: 2px; width: 85%; height: 4px; background: #99c8bc; margin-bottom: 8px;}
+.lens i:first-child {width: 50%; background: #167762;}
+.lens:before, .lens:after {position: absolute; content: ""; border-radius: 5px;}
+.lens:before {width: 41px; height: 41px; border-radius: 50%; border: 5px solid #137460; background: #c4efdfab; right: -18px; bottom: -3px;}
+.lens:after {width: 7px; height: 27px; background: #137460; right: -19px; bottom: -21px; transform: rotate(-35deg);}
+.preferences {font-size: 1.17rem; font-weight: 680; letter-spacing: -.02rem; padding: 0;}
+.telemetry h3 {font-size: 1.08rem; padding: 0; justify-content: flex-start; gap: .6rem; letter-spacing: -.02rem;}
+.signal {width: 9px; height: 9px; border-radius: 50%; background: #0a9274; box-shadow: 0 0 0 4px #e1f3ee; margin-left: 4px;}
+.counters {margin: 1.15rem 0 .6rem; padding: .85rem; background: #f3f7f6; border-radius: .8rem;}
+.counters div {display: flex; flex-direction: column; flex: 1;}
+.counters div + div {border-left: 1px solid var(--rule); padding-left: 1rem;}
+.counters strong {font-size: 1.45rem; font-weight: 670; letter-spacing: -.04rem;}
+.telemetry small, .score small, .bubble small, .indicator small {display: block; font-size: .8rem; color: var(--muted);}
+.requests {max-height: 36vh; overflow-y: auto;}
+.requests .quiet {font-size: .85rem; margin: .65rem 0 .2rem;}
+.request {border-bottom: 1px solid var(--rule); padding: .62rem .05rem; gap: .3rem; font-size: .84rem;}
+.request b {font-weight: 590;}
+.request small {font-size: .74rem; margin-top: .1rem;}
+.request span {font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--forest); font-size: .8rem;}
+.red {--risk: #b63835;}
+.orange {--risk: #aa6200;}
+.green {--risk: var(--forest);}
+.score h3 {margin-top: .15rem;}
+.score strong, .points {font-size: 2rem; font-weight: 720; color: var(--risk,var(--forest));}
+.points small {font-size: 1rem; color: var(--muted);}
+.meter {height: .45rem; background: #edf0ef; border-radius: 1rem;}
+.meter > div {height: 100%; background: var(--risk); border-radius: 1rem;}
+.explanation, .flags, .bubble, .indicator {font-size: .96rem; line-height: 1.6; overflow-wrap: anywhere;}
+.flags ul {padding-left: 1.25rem; margin: .3rem 0 0;}
+.flags li {padding-left: .1rem; margin: .12rem 0;}
+.flags li::marker {color: #ac5d16;}
+.bubble {padding: .95rem 1.1rem; border-radius: .85rem .85rem .85rem .2rem; margin-right: 7%; background: #f0f4f4; white-space: pre-wrap;}
+.bubble small, .indicator small {margin-bottom: .25rem; font-weight: 610;}
+.bubble.outgoing {margin: 0 0 0 7%; background: var(--mint); border-radius: .85rem .85rem .2rem .85rem;}
+.bubble.outgoing small {color: var(--forest);}
+.indicator {border-top: 1px solid var(--rule); padding: .65rem 0 0;}
+@media (max-width: 780px) {
+  [data-testid="stMainBlockContainer"] {padding: 3.7rem 1rem 2rem;}
+  .brand h1 {font-size: 1.3rem;}
+  .mark {width: 29px; height: 32px;}
+  .masthead a {font-size: .8rem; padding: .5rem .7rem;}
+  [data-testid="stTabs"] [role="tab"] {flex: 1 1 0; min-width: 0; height: 3.5rem; padding: .3rem .2rem; text-align: center;}
+  [data-testid="stTabs"] [role="tab"] p {font-size: .8rem; line-height: 1.35; white-space: normal;}
+  .empty-result {min-height: 230px;}
+}
+@media (max-width: 640px) {
+  /* Put a completed check above the editor when Streamlit stacks the columns. */
+  [data-testid="stColumn"]:has(.st-key-risk_card .score) {order: -1;}
+}

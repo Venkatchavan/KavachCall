@@ -142,6 +142,10 @@ async def test_concurrent_text_analysis_and_warning(
             schema = fmt["json_schema"]["schema"]
             assert set(schema["required"]) == {"red_flags", "explanation"}
             assert not schema["additionalProperties"]
+            explanation_field = schema["properties"]["explanation"]
+            assert "pattern" not in explanation_field
+            assert explanation_field["maxLength"] == 2500
+            assert "pattern" not in schema["properties"]["red_flags"]["items"]
             content = json.dumps({"red_flags": flags, "explanation": explanation})
             return httpx.Response(200, json=_completion(content))
         assert path == "/text-to-speech"
@@ -361,6 +365,7 @@ async def test_unreadable_content_is_never_scored_as_safe(
         '{"red_flags": [], "explanation": "One. Two. Three."}',
         '{"red_flags": [], "explanation": "यह संदेश संदिग्ध है। पहले पुष्टि करें।"}',
         '{"red_flags": "invented", "explanation": "Look carefully. Check the source."}',
+        '{"red_flags": ["   "], "explanation": "One. Two."}',
         '{"red_flags": [], "explanation": "One. Two.", "helpline_action": "bad"}',
     ],
 )

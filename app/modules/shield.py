@@ -102,10 +102,14 @@ async def _voice_note(source: TranscriptionRequest, client: SarvamClient) -> _Ev
     return _Evidence(result.transcript, result.language_code)
 
 
-def _input_hash(request: ShieldRequest) -> str:
+def _input_hash(request: ShieldRequest, mock_tts: bool) -> str:
     """Separate identical bytes by source format, extraction options, and warning language."""
     source = request.source
-    options: dict[str, object] = {"warning_language": request.language_code}
+    options: dict[str, object] = {
+        "warning_language": request.language_code,
+        "hinglish": request.hinglish,
+        "mock_tts": mock_tts,
+    }
     if isinstance(source, str):
         raw = source.encode("utf-8")
         options["kind"] = "text"
@@ -176,7 +180,7 @@ class Shield:
             SarvamError: If a provider call fails or a response is invalid.
         """
         started = perf_counter()
-        key = _input_hash(request)
+        key = _input_hash(request, self._client.mock_tts)
 
         async def create() -> ScamAnalysisResult:
             evidence = await _extract(request.source, self._client)
@@ -184,7 +188,7 @@ class Shield:
                 raise ShieldInputError(
                     "No readable text was found. Try a clearer file or paste the text."
                 )
-            return await self._analyze_text(evidence, request.language_code)
+            return await self._analyze_text(evidence, request)
 
         cache = self._client.cache
         if cache is None:
@@ -196,10 +200,13 @@ class Shield:
         return result
 
     async def _analyze_text(
-        self, evidence: _Evidence, language: ShieldLanguage
+        self, evidence: _Evidence, request: ShieldRequest
     ) -> ScamAnalysisResult:
         """Run both models concurrently and synthesize only a validated explanation."""
+        language = request.language_code
         name, script = _LANGUAGES[language]
+        if request.hinglish:
+            name = "Hinglish, mixing Hindi in Devanagari with English words in Latin script"
         decision = asyncio.create_task(self._client.decide(_decision_request(evidence.text)))
         explanation = asyncio.create_task(
             self._client.chat_json(

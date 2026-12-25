@@ -1,252 +1,250 @@
-# kavach-ai
+# Kavach AI
 
-Shield analyzes text messages, screenshots, PDFs, and voice notes for signs of a
-scam. It returns a risk score, a category, specific red flags, a two-sentence
-explanation, and WAV audio. Scam Drill lets you practice responding to a
-fictional caller and review your decisions. Honeypot is still a placeholder.
+_A three-in-one Streamlit app for checking suspicious messages, practising scam calls and
+organizing evidence in Indian languages._
 
-## Run locally
+---
 
-Use Python 3.11 or later. From the repository root, install the development
-dependencies and run the checks.
+## 🎯 The problem
+
+A parent receives a bank warning in a WhatsApp voice note. A seller gets a QR code
+from a buyer who says it will release a payment. Both have to decide what to do
+before they can ask someone they trust. If the conversation escalates, the phone
+numbers, payment addresses and links can be scattered across a long chat.
+
+Kavach AI brings three tasks into one screen. **Shield** explains the warning signs,
+**Drill** lets a learner practise a response, and **Honeypot** turns incoming messages
+into a record they can review. Choose English, Hindi, Kannada, Tamil or Hinglish in
+the sidebar.
+
+## 🚀 Run locally
+
+Use Python 3.11 or later. These commands use macOS or Linux. If you already have a
+checkout, start in the repository root and skip the first two lines.
 
 ```sh
-uv venv --python 3.11
-uv pip install -r requirements-dev.txt
-make run
-make test
-make check
+git clone https://github.com/Venkatchavan/KavachCall.git kavach-ai
+cd kavach-ai
+python3.11 -m venv .venv
+.venv/bin/python -m pip install -r requirements-dev.txt
+make ui
 ```
 
-With standard Python tooling, the equivalent setup commands are
-`python3.11 -m venv .venv` and
-`.venv/bin/python -m pip install -r requirements-dev.txt`.
-The Makefile uses `.venv/bin/python` when available. Override it with
-`make test PYTHON=/path/to/python` if needed.
+Open [localhost:8501](http://localhost:8501). Without Make, run
+`.venv/bin/python -m streamlit run app/ui.py`. For an app-only install, use
+`requirements.txt` in place of `requirements-dev.txt`.
 
-- `make run` checks configuration, opens and closes the client, and exits.
-  By default it produces 100 ms of silent WAV data in memory. It skips synthesis
-  when live TTS is enabled. The startup check never contacts Sarvam.
-- `make test` runs pytest with isolated settings and an HTTPX mock transport.
-- `make check` checks formatting, lint rules, and strict types with Ruff and mypy.
+### A one-click demo in each tab
 
-## Configure live calls
+Press **Try Sample** on any tab. No file upload or microphone is required.
 
-If you don't have a local configuration, copy `.env.example` to `.env` in the
-working directory. `APP_ENV` defaults to `development`. Environment variables
-override the file. Keep real credentials out of Git.
+| Tab | Example | What to look for |
+| --- | --- | --- |
+| **Shield (Detect)** | SMS threatening a KYC account freeze | See the risk estimate, category, specific warning signs and two-sentence explanation. |
+| **Drill (Train)** | UPI collect request from an OLX buyer | Watch a practice refusal, then review the score, tactics and Family Safe-Word Card. |
+| **Honeypot (Counter)** | Fictional bank message with a payment address and link | Review the unsent reply, copy the short description or download a timestamped report. |
 
-| Client method | Request | Product and API reference | Environment variable |
+With the relevant keys configured, the buttons use live services and can consume
+credits. With no keys, the buttons run **local previews** against fixed responses.
+A sample that times out after seven seconds or raises a provider error can also
+switch to a labeled preview. A failed Honeypot pass can still return local evidence.
+Custom inputs never receive a canned assessment. Preview requests bypass the live
+cache and do not count as network calls.
+
+## ⚙️ Configure Sarvam
+
+To use live services, copy [`.env.example`](.env.example) to `.env` if you don't
+already have one. Set only the credentials needed for the features you use.
+Restart Streamlit after editing the file.
+
+```sh
+cp -n .env.example .env
+```
+
+```dotenv
+APP_ENV=development
+MOCK_TTS=true
+ENABLE_CACHE=true
+SARVAM_API_KEY_LLM=
+SARVAM_API_KEY_VOICE=
+SARVAM_API_KEY_DOC=
+CACHE_TTL_SECONDS=300
+CACHE_MAX_BYTES=16777216
+DOCUMENT_POLL_SECONDS=2
+DOCUMENT_TIMEOUT_SECONDS=120
+```
+
+- **Mock TTS** starts from `MOCK_TTS`. When enabled, Shield and Drill skip Bulbul
+  and return silent WAV data. Turn it off and run another check or turn to hear
+  speech. Voice input still uses Saaras.
+- **ENABLE_CACHE** controls the session's in-memory cache. The defaults allow
+  16 MiB of serialized results for five minutes. Set it to `false` to disable reuse.
+- Environment variables take precedence over the local file. Keep `.env` and
+  `.streamlit/secrets.toml` private. For a hosted instance, configure credentials
+  on the server and restrict access to billable features.
+
+### Five Sarvam products
+
+| Product | Used by | Responsibility | Credential |
 | --- | --- | --- | --- |
-| `chat`, `chat_json` | `ChatRequest` | [Sarvam 105B chat](https://docs.sarvam.ai/api/token-factory/chat-completions) | `SARVAM_API_KEY_LLM` |
-| `decide` | `PrismRequest` | [Sarvam Prism decisions](https://docs.sarvam.ai/api/token-factory/models/sarvam-prism) | `SARVAM_API_KEY_LLM` |
-| `speech_to_text` | `TranscriptionRequest` | [Saaras v4 transcription](https://docs.sarvam.ai/api/api-guides-tutorials/speech-to-text/rest-api) | `SARVAM_API_KEY_VOICE` |
-| `text_to_speech` | `SpeechRequest` | [Bulbul v4 Flash synthesis](https://docs.sarvam.ai/api/api-guides-tutorials/text-to-speech/rest-api) | `SARVAM_API_KEY_VOICE` |
-| `parse_document` | `DocumentRequest` | [Document AI Parse](https://docs.sarvam.ai/api-reference/doc-ai/job/parse) | `SARVAM_API_KEY_DOC` |
+| `sarvam-105b`[^1] | All three | Explain risks, play a practice caller, compose drafts and classify evidence | `SARVAM_API_KEY_LLM` |
+| `sarvam-prism`[^2] | Shield, Drill | Estimate scam probability and category, assess learner actions | `SARVAM_API_KEY_LLM` |
+| `saaras:v4`[^3] | Shield, Drill | Transcribe uploaded or recorded voice notes | `SARVAM_API_KEY_VOICE` |
+| `bulbul:v4-flash`[^4] | Shield, Drill | Generate spoken warnings and practice replies | `SARVAM_API_KEY_VOICE` |
+| Document AI Parse[^5] | Shield | Extract ordered text from screenshots and PDFs | `SARVAM_API_KEY_DOC` |
 
-Set `MOCK_TTS=false` for live synthesis. Other methods always need their
-respective key. A live request sends its input to Sarvam and can consume credits.
+## 🏗️ How the three modes work
 
-## Use the client
+```mermaid
+flowchart TB
+    accTitle: Kavach AI request flow
+    accDescr: The Streamlit session sends an input to one of three modes. Each mode uses the shared Sarvam client and returns a different result. The sidebar observes request telemetry.
 
-Reuse one client within an asyncio event loop to share its connection pool and
-cache. The example forces mock mode so it works without credentials.
+    ui["Streamlit session"] --> shield["Shield<br/>Message, file or voice"]
+    ui --> drill["Drill<br/>Practice response"]
+    ui --> honeypot["Honeypot<br/>Incoming message"]
 
-```python
-import asyncio
+    shield --> warning["Risk and warning"]
+    drill --> score["Score and family card"]
+    honeypot --> report["Draft and 1930 report"]
 
-from app.config import Settings
-from app.models.schemas import SpeechRequest
-from app.services.sarvam_client import SarvamClient, SarvamError
+    shield -.-> client["Async Sarvam client<br/>Cache and retries"]
+    drill -.-> client
+    honeypot -.-> client
+    client --> products["Prism · 105B · Saaras<br/>Bulbul · Document AI"]
+    client -.-> telemetry["Session telemetry"]
 
-
-async def example() -> None:
-    async with SarvamClient(Settings(mock_tts=True)) as client:
-        try:
-            result = await client.text_to_speech(
-                SpeechRequest(text="नमस्ते", language_code="hi-IN")
-            )
-        except SarvamError as error:
-            print(str(error))
-            return
-        print(len(result.audio), result.mocked)
-
-
-asyncio.run(example())
+    classDef module fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#1e3a5f
+    classDef result fill:#dcfce7,stroke:#16a34a,stroke-width:2px,color:#14532d
+    class shield,drill,honeypot module
+    class warning,score,report result
 ```
 
-## Analyze a message with Shield
+### Shield
 
-This example uses live analysis credits. Set `MOCK_TTS=false` and configure
-the voice key to hear a spoken warning. With `MOCK_TTS=true`, the audio is
-silent and the client logs `MOCK_TTS active`.
+[Shield](app/modules/shield.py) routes text directly, submits images and PDFs to
+Document AI, and transcribes short voice notes with Saaras. Keep recordings to
+30 seconds or less.[^3] Blank transcripts and incomplete document jobs stop the
+analysis. Prism and 105B then run concurrently. The app validates the explanation
+before requesting audio. Hinglish uses Hindi in Devanagari mixed with English and
+the Hindi voice.
+
+### Drill
+
+[Drill](app/modules/drill.py) supports [three scenarios](app/prompts/scenarios.py)
+covering digital arrest, a UPI collect request and urgent KYC. Use invented details.
+One learner reply and one practice response count as a turn. The session ends after
+six turns or when the learner chooses to hang up, block or report the caller.
+
+The local score starts at 100 and stops at zero. Each turn deducts 30 points for
+agreeing to send money, 25 each for sharing an OTP or PIN, 15 for an Aadhaar number
+and 5 for a UPI ID. The family card explains how to choose a word privately and
+leaves the word off the card.
+
+### Honeypot
+
+[Honeypot](app/modules/honeypot.py) drafts a reply as a [confused uncle or tech
+novice auntie](app/prompts/personas.py). The reply model combines reviewed phrases
+from topic hints. A separate extraction pass replaces detected identifiers with
+markers, checks claims against the incoming message, and deduplicates payment IDs,
+phone numbers, accounts and links. The app never opens reported URLs or contacts
+the sender.
+
+The report distinguishes incoming messages from unsent drafts. Its timestamps use
+India Standard Time and reflect capture time unless the caller supplies an original
+`received_at` timestamp. The short description fits the 500-character field on the
+[Report Suspect form](https://cybercrime.gov.in/Webform/cyber_suspect.aspx).[^6]
+Use **New chat** after trying the fictional example.
+
+## 📊 Telemetry and privacy
+
+[Streamlit](app/ui.py) keeps each browser session's conversations, results and
+cache separate. Switching language, scenario or persona preserves the corresponding
+conversation. A background worker runs each asynchronous action in its own event loop.
+The [client](app/services/sarvam_client.py) shares HTTP connections within that
+action and closes them when it finishes. HTTP 429 and 5xx responses get up to
+three attempts with exponential backoff and jitter.
+
+- **API calls** shows the number of network attempts, including retries. Each of the latest 40
+  operations shows its product, mode, outcome and elapsed milliseconds. A request's
+  latency includes retries. Concurrent latencies can overlap.
+- **Cache hit rate** divides successful lookups by all cache lookups. A complete
+  Shield result can satisfy a request without invoking any model. An em dash
+  means there have been no lookups yet. Mock audio and previews are labeled.
+- Live requests can send text, audio or documents to Sarvam. Masking can miss
+  private data. Remove personal details before submitting anything. Cached results,
+  conversations and downloaded reports can contain sensitive information.
+  **Clear session** clears the app's session data and local cache. Keep downloaded
+  reports private.
+
+Treat results as leads to review. A low risk score does not verify a sender.
+If you have been defrauded, contact **1930** or the
+[National Cyber Crime Reporting Portal](https://cybercrime.gov.in/) promptly.[^6]
+The app does not file complaints.
+
+## 🧪 Tests and development
+
+Install `requirements-dev.txt` and run the following from the project root.
+
+```sh
+.venv/bin/python -m pytest -q
+.venv/bin/python -m pytest -q tests/test_honeypot.py tests/test_ui.py
+make check
+make run
+```
+
+`make test` runs the full pytest suite. `make check` runs Ruff linting, formatting
+checks and strict mypy. `make run` is the offline startup check. Use `make ui` for
+the interactive app. Tests use mocked HTTP responses and Streamlit AppTest.[^7]
+
+<details>
+<summary>Call the modules from Python</summary>
+
+This example uses live language-model credits. The shared client owns its cache
+until it closes. Pass a client to each Honeypot turn so conversation state can
+outlive a single event loop.
 
 ```python
 import asyncio
 
 from app.config import Settings
 from app.models.schemas import ShieldRequest
-from app.modules.shield import Shield, ShieldInputError
-from app.services.sarvam_client import SarvamClient, SarvamError
-
-
-async def analyze() -> None:
-    request = ShieldRequest(
-        source="The recruiter is asking me to pay a fee before the interview.",
-        language_code="kn-IN",
-    )
-    async with SarvamClient(Settings()) as client:
-        try:
-            result = await Shield(client).analyze(request)
-        except (ShieldInputError, SarvamError) as error:
-            print(str(error))
-            return
-        print(result.category, result.risk_score, result.latency_ms)
-        print(result.explanation, result.helpline_action)
-        # Pass result.audio_bytes to a WAV player.
-
-
-asyncio.run(analyze())
-```
-
-For attachments, import `DocumentRequest` or `TranscriptionRequest` from
-`app.models.schemas` and pass the input bytes in `source`.
-
-| Input | Value for `source` |
-| --- | --- |
-| Screenshot | `DocumentRequest(document=data, file_format="png")` |
-| Bill | `DocumentRequest(document=data, file_format="pdf")` |
-| WhatsApp Ogg/Opus recording | `TranscriptionRequest(audio=data, audio_format="ogg", mode="transcribe")` |
-
-The output language can be Hindi (`hi-IN`), Kannada (`kn-IN`), Tamil (`ta-IN`),
-Telugu (`te-IN`), or English (`en-IN`, the default). Voice notes use the
-[Saaras REST API](https://docs.sarvam.ai/api/api-guides-tutorials/speech-to-text/rest-api)
-for clips up to 30 seconds. Leave the source language unset. The detected
-language is returned in `detected_language`, even when requesting translation.
-
-Shield hashes the original content, extraction options, and target language
-before extraction. It stops on partial OCR or blank text. Prism estimates the
-probability of a scam and selects a category in one request. In parallel,
-105B generates the explanation and red flags. Shield checks the JSON, sentence
-count, and writing system before requesting audio. The reporting action
-comes from the app and points to India's [National Cyber Crime Reporting Portal](https://cybercrime.gov.in/).
-Model predictions can be wrong. A `safe` label does not verify a sender's identity.
-
-## Practice with Scam Drill
-
-Choose `digital_arrest` for a fake police call, `upi_collect` for an OLX buyer
-claiming a payment request will pay you, or `kyc_urgent` for a fake bank manager
-threatening to freeze your account. Each scenario supports English, Hindi,
-Kannada, Tamil, Hinglish, and Kanglish.
-
-This example uses live Prism and 105B calls even when `MOCK_TTS=true`. Use
-fictional details only. Drill masks common number and payment address formats
-before sending text to Prism or saving it in the session. Voice clips go to
-Saaras for transcription before masking.
-
-```python
-import asyncio
-
-from app.config import Settings
 from app.modules.drill import DrillSession, evaluate_session, process_turn
+from app.modules.honeypot import Honeypot
+from app.modules.shield import Shield
 from app.services.sarvam_client import SarvamClient
 
 
-async def practice() -> None:
-    session = DrillSession(scenario="kyc_urgent", language="English")
-    print(session.opening)
-    async with SarvamClient(Settings()) as client:
-        while not session.is_complete:
-            reply = await asyncio.to_thread(input, "Your reply > ")
-            turn = await process_turn(session, reply, client)
-            print(turn.reply)
-            # Play turn.audio_bytes as WAV for the spoken version.
-    card = evaluate_session(session)
-    print("Scam Survival Score", card.scam_survival_score)
-    print(*card.tactics_used, sep=", ")
-    print(*card.did_right, *card.did_wrong, card.family_safe_word_card, sep="\n")
+async def example() -> None:
+    async with SarvamClient(Settings(mock_tts=True)) as client:
+        result = await Shield(client).analyze(
+            ShieldRequest(source="A recruiter wants an interview fee.", language_code="kn-IN")
+        )
+        print(result.risk_score, result.explanation)
+
+        drill = DrillSession(scenario="upi_collect", language="English")
+        await process_turn(drill, "I refuse and will verify independently.", client)
+        print(evaluate_session(drill).scam_survival_score)
+
+        agent = Honeypot(persona="confused_uncle", language="Hindi")
+        turn = await agent.process_turn("Example Bank here. Pay demo@sample.", client)
+        print(turn.reply, agent.intel.upi_ids)
+        print(agent.generate_1930_report(brief=True))
 
 
-asyncio.run(practice())
+asyncio.run(example())
 ```
 
-`process_turn` accepts text, WAV bytes, or a `TranscriptionRequest`. Each
-successful exchange counts as one turn. The session ends after six turns or
-when Prism detects that the learner chose to hang up, block, or report the caller.
+</details>
 
-`evaluate_session` runs locally after any completed turn. The score starts at
-100 and stops at zero. Each turn deducts 30 points for agreeing to transfer
-money, 25 each for sharing an OTP or PIN, 15 for an Aadhaar number, and 5 for a
-UPI ID. The shareable Family Safe-Word Card leaves the private word off the card.
+---
 
-## Operational behavior
+## 🔗 References
 
-- HTTP 429 and 5xx responses get up to three attempts with exponential backoff
-  and jitter. Other HTTP errors and transport failures surface immediately as
-  `SarvamError`. Its message is safe to display. Its `product` and `status_code`
-  fields support recovery logic. Treat a failed call as an unavailable result.
-- Document parsing submits a single PDF or image with an idempotency key,
-  polls every `DOCUMENT_POLL_SECONDS` (2 by default), and bounds the polling
-  phase with `DOCUMENT_TIMEOUT_SECONDS` (120 by default). Check
-  `result.status` for `partially_completed` before using the ordered pages.
-  [Sarvam describes the JSON results and page layout here.](https://docs.sarvam.ai/doc-ai/parse/response-format)
-- With `ENABLE_CACHE=true`, a SHA-256 digest of the product, request options,
-  and file contents identifies a cached result. Identical concurrent calls
-  share a successful cache fill. The default lifetime is 300 seconds
-  (`CACHE_TTL_SECONDS`), with a 16 MiB budget for serialized responses
-  (`CACHE_MAX_BYTES`). Errors and oversized responses are never stored.
-  Responses can contain sensitive data. Disable caching when retention is
-  inappropriate, or isolate clients by trust boundary. Closing the client
-  clears its cache.
-- The `app.core.telemetry` logger emits one JSON metric at INFO level per
-  endpoint operation. Latency includes retries. Token counts come from chat
-  and decisions responses. Character counts measure synthesis input,
-  transcripts, and OCR block text. Terminal document usage provides page
-  counts. Cache hits and mock responses report zero upstream usage.
-
-## Project tree
-
-```text
-kavach-ai/
-├── .env.example
-├── .gitignore
-├── LICENSE
-├── Makefile
-├── README.md
-├── pyproject.toml
-├── requirements.txt
-├── requirements-dev.txt
-├── app/
-│   ├── __init__.py
-│   ├── __main__.py
-│   ├── config.py
-│   ├── core/
-│   │   ├── __init__.py
-│   │   ├── cache.py
-│   │   └── telemetry.py
-│   ├── models/
-│   │   ├── __init__.py
-│   │   └── schemas.py
-│   ├── modules/
-│   │   ├── __init__.py
-│   │   ├── drill.py
-│   │   ├── honeypot.py
-│   │   └── shield.py
-│   ├── prompts/
-│   │   ├── __init__.py
-│   │   └── scenarios.py
-│   └── services/
-│       ├── __init__.py
-│       ├── _responses.py
-│       └── sarvam_client.py
-└── tests/
-    ├── __init__.py
-    ├── conftest.py
-    ├── fakes.py
-    ├── test_config_and_schemas.py
-    ├── test_core.py
-    ├── test_document_ai.py
-    ├── test_drill.py
-    ├── test_sarvam_client.py
-    └── test_shield.py
-```
+[^1]: Sarvam AI. [Chat completions](https://docs.sarvam.ai/api/token-factory/chat-completions).
+[^2]: Sarvam AI. [Sarvam Prism](https://docs.sarvam.ai/api/token-factory/models/sarvam-prism).
+[^3]: Sarvam AI. [Speech-to-text REST API](https://docs.sarvam.ai/api/api-guides-tutorials/speech-to-text/rest-api).
+[^4]: Sarvam AI. [Text-to-speech REST API](https://docs.sarvam.ai/api/api-guides-tutorials/text-to-speech/rest-api).
+[^5]: Sarvam AI. [Parse a document](https://docs.sarvam.ai/api-reference/doc-ai/job/parse).
+[^6]: Indian Cyber Crime Coordination Centre. [Report Suspect](https://cybercrime.gov.in/Webform/cyber_suspect.aspx).
+[^7]: Streamlit. [AppTest API](https://docs.streamlit.io/develop/api-reference/app-testing/st.testing.v1.apptest).

@@ -1,0 +1,192 @@
+"""Session-local state and async jobs for Streamlit. Workers never call Streamlit APIs."""
+
+import asyncio
+from collections import deque
+from dataclasses import dataclass, field
+from queue import SimpleQueue
+from time import perf_counter
+
+from pydantic import SecretStr
+
+from app.config import Settings
+from app.core.cache import ContentCache
+from app.core.telemetry import observe
+from app.models.schemas import (
+    DocumentRequest,
+    ScamAnalysisResult,
+    ShieldRequest,
+    TelemetryMetric,
+    TranscriptionRequest,
+)
+from app.modules.drill import DrillSession, DrillTurnResult, process_turn
+from app.modules.honeypot import Honeypot
+from app.modules.shield import Shield
+from app.prompts.personas import PersonaId
+from app.prompts.scenarios import ScenarioId
+from app.samples import SCAMMER, SMS, UPI_REPLY, VOICES, Language, Mode, preview_transport
+from app.services.sarvam_client import SarvamClient, SarvamError
+
+Input = str | DocumentRequest | TranscriptionRequest
+SAMPLES: dict[Mode, str] = {"shield": SMS, "drill": UPI_REPLY, "honeypot": SCAMMER}
+
+
+@dataclass(frozen=True)
+class Event:
+    """A display record with no user data."""
+
+    mode: Mode
+    name: str
+    status: str
+    ms: float
+    attempts: int = 0
+
+
+@dataclass
+class Activity:
+    """Pass metrics from one session's worker to its sidebar without global log handlers."""
+
+    queue: SimpleQueue[Event] = field(default_factory=SimpleQueue)
+    recent: deque[Event] = field(default_factory=lambda: deque(maxlen=40))
+    calls: int = 0
+
+    def drain(self) -> None:
+        """Update the session's bounded display log on the script thread."""
+        while not self.queue.empty():
+            item = self.queue.get_nowait()
+            self.recent.appendleft(item)
+            self.calls += item.attempts
+
+
+@dataclass
+class View:
+    """Keep independent conversations for each language and scenario or persona."""
+
+    language: Language
+    shield: ScamAnalysisResult | None = None
+    silent: bool = False
+    drill: DrillSession | None = None
+    last_turn: DrillTurnResult | None = None
+    agent: Honeypot | None = None
+    sample: bool = False
+    preview: bool = False
+    error: str = ""
+
+
+class Workspace:
+    """One browser session with sequential jobs and a bounded cache of successful calls."""
+
+    def __init__(self, settings: Settings) -> None:
+        """Retain no HTTP clients or credentials between actions."""
+        self.activity = Activity()
+        self.cache = (
+            ContentCache(max_bytes=settings.cache_max_bytes, ttl_seconds=settings.cache_ttl_seconds)
+            if settings.enable_cache
+            else None
+        )
+        self.views: dict[tuple[str, ...], View] = {}
+
+    def shield(self, language: Language) -> View:
+        """Find the last result in the selected language."""
+        return self.views.setdefault(("shield", language), View(language))
+
+    def training(self, language: Language, scenario: ScenarioId) -> View:
+        """Start a drill only when this scenario is opened for the first time."""
+        view = self.views.setdefault(("drill", language, scenario), View(language))
+        if view.drill is None:
+            view.drill = DrillSession(language=language, scenario=scenario)
+        return view
+
+    def counter(self, language: Language, persona: PersonaId) -> View:
+        """Keep each persona's transcript and report isolated."""
+        view = self.views.setdefault(("honeypot", language, persona), View(language))
+        if view.agent is None:
+            view.agent = Honeypot(language=language, persona=persona)
+        return view
+
+    async def run(
+        self,
+        mode: Mode,
+        view: View,
+        settings: Settings,
+        value: Input | None = None,
+    ) -> None:
+        """Run one action. Only an omitted input selects a fixed example and enables preview."""
+        sample = value is None
+        source = SAMPLES[mode] if sample else value
+        assert source is not None
+        needs_voice = mode != "honeypot" and not settings.mock_tts
+        preview = sample and (
+            not settings.sarvam_api_key_llm or (needs_voice and not settings.sarvam_api_key_voice)
+        )
+        view.error = ""
+        if mode == "shield":
+            view.shield = None
+
+        async def perform(offline: bool) -> None:
+            config = settings
+            transport = None
+            if offline:
+                transport = preview_transport(mode, view.language)
+                # The isolated mock transport never opens sockets or uses live credentials.
+                config = settings.model_copy(
+                    update={
+                        "sarvam_api_key_llm": SecretStr("local-preview"),
+                        "sarvam_api_key_voice": None,
+                        "sarvam_api_key_doc": None,
+                        "mock_tts": True,
+                        "enable_cache": False,
+                    }
+                )
+            started = perf_counter()
+            observed = False
+
+            def record(metric: TelemetryMetric) -> None:
+                nonlocal observed
+                observed = True
+                self.activity.queue.put(
+                    Event(
+                        mode,
+                        metric.product,
+                        "preview" if offline else metric.outcome,
+                        metric.latency_ms,
+                        0 if offline else metric.attempts,
+                    )
+                )
+
+            with observe(record):
+                async with SarvamClient(config, cache=self.cache, transport=transport) as client:
+                    if mode == "shield":
+                        request = ShieldRequest(
+                            source=source,
+                            language_code=VOICES[view.language],
+                            hinglish=view.language == "Hinglish",
+                        )
+                        view.shield = await Shield(client).analyze(request)
+                        view.silent = config.mock_tts
+                        if not observed:
+                            # A full-result hit bypasses every individual model endpoint.
+                            self.activity.queue.put(
+                                Event(
+                                    mode,
+                                    "Shield result",
+                                    "cache_hit",
+                                    (perf_counter() - started) * 1000,
+                                )
+                            )
+                    elif mode == "drill":
+                        assert view.drill is not None and not isinstance(source, DocumentRequest)
+                        view.last_turn = await process_turn(view.drill, source, client)
+                    else:
+                        assert view.agent is not None and isinstance(source, str)
+                        await view.agent.process_turn(source, client)
+            view.preview = offline
+            view.sample = sample
+
+        if not sample or preview:
+            await perform(preview)
+            return
+        try:
+            async with asyncio.timeout(7):
+                await perform(False)
+        except (TimeoutError, SarvamError):
+            await perform(True)

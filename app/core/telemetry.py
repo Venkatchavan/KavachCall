@@ -1,13 +1,27 @@
 """Structured endpoint metrics without prompts, documents, transcripts, or keys."""
 
 import logging
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from contextvars import ContextVar
 from time import perf_counter
 
 from app.models.schemas import Product, TelemetryMetric
 
 logger = logging.getLogger(__name__)
+_observer: ContextVar[Callable[[TelemetryMetric], None] | None] = ContextVar(
+    "sarvam_observer", default=None
+)
+
+
+@contextmanager
+def observe(callback: Callable[[TelemetryMetric], None]) -> Iterator[None]:
+    """Deliver metrics only to this operation and its child tasks, even across sessions."""
+    token = _observer.set(callback)
+    try:
+        yield
+    finally:
+        _observer.reset(token)
 
 
 @contextmanager
@@ -34,3 +48,6 @@ def measure(
     finally:
         metric.latency_ms = round((perf_counter() - start) * 1000, 3)
         logger.info("%s", metric.model_dump_json())
+        callback = _observer.get()
+        if callback is not None:
+            callback(metric)

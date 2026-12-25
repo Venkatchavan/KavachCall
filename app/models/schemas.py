@@ -88,13 +88,33 @@ class DrillTurn(StrictModel):
 
 
 class HoneypotIntel(StrictModel):
-    """Potential indicators collected from a reported interaction."""
+    """Unverified indicators in the order first observed in an interaction."""
 
     summary: Text
     phone_numbers: list[Text] = Field(default_factory=list)
     upi_ids: list[Text] = Field(default_factory=list)
     bank_accounts: list[Text] = Field(default_factory=list)
     suspicious_links: list[Text] = Field(default_factory=list)
+    claimed_organizations: list[Text] = Field(default_factory=list)
+    tactics: list[Text] = Field(default_factory=list)
+
+    @field_validator(
+        "phone_numbers",
+        "upi_ids",
+        "bank_accounts",
+        "suspicious_links",
+        "claimed_organizations",
+        "tactics",
+    )
+    @classmethod
+    def unique_indicators(cls, values: list[str], info: ValidationInfo) -> list[str]:
+        """Keep the first spelling of each claim and preserve case-sensitive URL paths."""
+        seen: dict[str, str] = {}
+        for value in values:
+            value = value.strip()
+            key = value.casefold() if info.field_name != "suspicious_links" else value
+            seen.setdefault(key, value)
+        return list(seen.values())
 
 
 class TelemetryMetric(StrictModel):
@@ -272,10 +292,13 @@ class ShieldRequest(StrictModel):
 
     source: Text | DocumentRequest | TranscriptionRequest = Field(repr=False)
     language_code: ShieldLanguage = "en-IN"
+    hinglish: bool = False
 
     @model_validator(mode="after")
     def check_voice_note(self) -> Self:
         """Keep source-language detection independent from the output language."""
+        if self.hinglish and self.language_code != "hi-IN":
+            raise ValueError("Hinglish requires the Hindi voice")
         if isinstance(self.source, TranscriptionRequest):
             if self.source.language_code is not None:
                 raise ValueError("Omit the voice note language for automatic detection")

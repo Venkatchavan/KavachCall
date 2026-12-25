@@ -1,7 +1,7 @@
 [project]
 name = "kavach-ai"
 version = "0.1.0"
-description = "Shared Sarvam AI infrastructure for Indic cybersecurity tools"
+description = "Kavach AI scam detection, practice drills and incident reporting in Indian languages"
 readme = "README.md"
 requires-python = ">=3.11"
 dynamic = ["dependencies"]
@@ -12,6 +12,9 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 include = ["app", "app.*"]
+
+[tool.setuptools.package-data]
+app = ["ui.css"]
 
 [tool.setuptools.dynamic]
 dependencies = {file = ["requirements.txt"]}

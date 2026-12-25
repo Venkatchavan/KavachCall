@@ -53,6 +53,8 @@ class ContentCache:
             maxsize=max_bytes, ttl=ttl_seconds, timer=timer, getsizeof=len
         )
         self._locks: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
+        self.lookups = 0
+        self.hits = 0
 
     async def get_or_create(
         self, key: str, result_type: type[ResultT], create: Callable[[], Awaitable[ResultT]]
@@ -70,7 +72,9 @@ class ContentCache:
         lock = self._locks.setdefault(key, asyncio.Lock())
         async with lock:
             cached = self._values.get(key)
+            self.lookups += 1
             if cached is not None:
+                self.hits += 1
                 return result_type.model_validate_json(cached), True
 
             result = await create()
@@ -82,3 +86,4 @@ class ContentCache:
     def clear(self) -> None:
         """Drop all retained responses when the client is closed."""
         self._values.clear()
+        self.lookups = self.hits = 0

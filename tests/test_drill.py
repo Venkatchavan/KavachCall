@@ -97,6 +97,7 @@ async def test_every_scenario_and_language(
     body = json.loads(generation.content)
     assert body["model"] == "sarvam-105b"
     assert body["response_format"]["json_schema"]["strict"] is True
+    assert "pattern" not in body["response_format"]["json_schema"]["schema"]["properties"]["reply"]
     system, state = body["messages"]
     assert spec.persona in system["content"] and locale.style in system["content"]
     assert json.loads(state["content"])["learner_actions"] == ["refused", "verified"]

@@ -1,9 +1,12 @@
 PYTHON ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
 
-.PHONY: run test check
+.PHONY: run ui test check
 
 run:
 	$(PYTHON) -m app
+
+ui:
+	$(PYTHON) -m streamlit run app/ui.py
 
 test:
 	$(PYTHON) -m pytest -q

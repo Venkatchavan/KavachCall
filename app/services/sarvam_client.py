@@ -13,6 +13,8 @@ from uuid import uuid4
 
 import httpx
 from pydantic import ValidationError
+from pydantic.json_schema import GenerateJsonSchema, JsonSchemaValue
+from pydantic_core import core_schema
 from tenacity import AsyncRetrying, retry_if_exception, stop_after_attempt, wait_exponential_jitter
 
 from app.config import Settings
@@ -58,6 +60,17 @@ _RESULTS = _Endpoint("document-ai", "/doc-ai/v1/job/{job_id}/results")
 _BACKOFF = wait_exponential_jitter(multiplier=0.5, max=8, jitter=0.25)
 ResultT = TypeVar("ResultT", bound=StrictModel)
 EnvelopeT = TypeVar("EnvelopeT", bound=wire.Envelope)
+
+
+class _SarvamSchema(GenerateJsonSchema):
+    """Keep the application's nonblank-text regex out of Sarvam's JSON grammar."""
+
+    def str_schema(self, schema: core_schema.StringSchema) -> JsonSchemaValue:
+        """Sarvam rejects the nonspace pattern with HTTP 400. Pydantic enforces it locally."""
+        result = super().str_schema(schema)
+        if result.get("pattern") == r"\S":
+            del result["pattern"]
+        return result
 
 
 class SarvamError(Exception):
@@ -110,13 +123,18 @@ class SarvamClient:
     """
 
     def __init__(
-        self, settings: Settings, *, transport: httpx.AsyncBaseTransport | None = None
+        self,
+        settings: Settings,
+        *,
+        transport: httpx.AsyncBaseTransport | None = None,
+        cache: ContentCache | None = None,
     ) -> None:
-        """Configure the pool, credentials, and optional per-client cache.
+        """Configure the pool, credentials, and optional cache.
 
         Args:
             settings: Validated environment configuration.
             transport: Optional HTTP transport for testing without network access.
+            cache: Optional caller-owned cache for sequential clients in one user session.
         """
         self._settings = settings
         self._http = httpx.AsyncClient(
@@ -126,11 +144,12 @@ class SarvamClient:
             follow_redirects=False,
             transport=transport,
         )
-        self._cache = (
-            ContentCache(max_bytes=settings.cache_max_bytes, ttl_seconds=settings.cache_ttl_seconds)
-            if settings.enable_cache
-            else None
-        )
+        self._owns_cache = cache is None
+        self._cache = cache if settings.enable_cache else None
+        if settings.enable_cache and self._cache is None:
+            self._cache = ContentCache(
+                max_bytes=settings.cache_max_bytes, ttl_seconds=settings.cache_ttl_seconds
+            )
 
     async def __aenter__(self) -> Self:
         """Enter the lifetime of this client's pool."""
@@ -148,7 +167,7 @@ class SarvamClient:
 
     async def aclose(self) -> None:
         """Release resources for callers managing the lifetime explicitly."""
-        if self._cache is not None:
+        if self._owns_cache and self._cache is not None:
             self._cache.clear()
         await self._http.aclose()
 
@@ -156,6 +175,11 @@ class SarvamClient:
     def cache(self) -> ContentCache | None:
         """Share the client's cache budget and lifetime with composite operations."""
         return self._cache
+
+    @property
+    def mock_tts(self) -> bool:
+        """Distinguish silent previews from synthesized audio in composite cache keys."""
+        return self._settings.mock_tts
 
     def _api_key(self, product: Product) -> str:
         """Resolve a key only for the requested product."""
@@ -315,7 +339,7 @@ class SarvamClient:
                 "json_schema": {
                     "name": schema.__name__,
                     "strict": True,
-                    "schema": schema.model_json_schema(),
+                    "schema": schema.model_json_schema(schema_generator=_SarvamSchema),
                 },
             }
         }
