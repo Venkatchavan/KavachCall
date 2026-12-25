@@ -2,6 +2,8 @@
 
 import asyncio
 import json
+import subprocess
+import sys
 import threading
 from base64 import b64encode
 from pathlib import Path
@@ -36,6 +38,18 @@ def _app() -> AppTest:
     app = AppTest.from_file(str(_UI), default_timeout=5).run()
     assert not app.exception
     return app
+
+
+def test_cloud_entry_point_starts_in_an_isolated_interpreter() -> None:
+    """Run without pytest's import path or its already-loaded app modules."""
+    script = """
+import sys
+from streamlit.testing.v1 import AppTest
+
+app = AppTest.from_file(sys.argv[1], default_timeout=10).run()
+assert not app.exception and len(app.tabs) == 3
+"""
+    subprocess.run([sys.executable, "-I", "-c", script, str(_UI)], check=True, timeout=30)
 
 
 def test_all_three_sample_buttons_and_clear_session() -> None:

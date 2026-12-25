@@ -1,6 +1,7 @@
 """Kavach AI Streamlit entry point. Run with python -m streamlit run app/ui.py."""
 
 import asyncio
+import sys
 from concurrent.futures import Future, ThreadPoolExecutor, wait
 from html import escape
 from pathlib import Path
@@ -9,6 +10,12 @@ from typing import get_args
 import streamlit as st
 from pydantic import ValidationError
 from streamlit.runtime.uploaded_file_manager import UploadedFile
+
+# Streamlit Cloud puts app/ on the import path when it runs this file directly.
+if __name__ == "__main__":
+    project_root = str(Path(__file__).resolve().parents[1])
+    if project_root not in sys.path:
+        sys.path.insert(0, project_root)
 
 from app.config import Settings
 from app.models.schemas import DocumentRequest, TranscriptionRequest
