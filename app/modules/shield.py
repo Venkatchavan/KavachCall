@@ -1,13 +1,16 @@
 """Shield scam detection for messages, screenshots, PDFs, and voice notes."""
 
 import asyncio
+import json
 from dataclasses import dataclass, field
 from functools import singledispatch
 from time import perf_counter
 from typing import TypeGuard, get_args
 
+from pydantic import field_validator
+
 from app.core.cache import content_hash
-from app.languages import OUTPUT_LANGUAGES, SCRIPTS, style
+from app.languages import MIX_INSTRUCTIONS, OUTPUT_LANGUAGES, SCRIPTS, Language, style
 from app.models.schemas import (
     BinaryAnswer,
     BinaryQuestion,
@@ -22,6 +25,8 @@ from app.models.schemas import (
     ShieldExplanation,
     ShieldRequest,
     SpeechRequest,
+    StrictModel,
+    Text,
     TranscriptionRequest,
 )
 from app.services.sarvam_client import SarvamClient, SarvamError
@@ -41,15 +46,40 @@ Write both fields in {language}, even if the evidence is in another language.
 Each sentence must include words in {script} script.
 red_flags must be an array of short, specific observations supported by the evidence.
 Use an empty array if none are present. Never invent facts or repeat private details.
-explanation must be a string of exactly two short, calm sentences in plain language.
+{explanation_format}
 First explain the relevant sign or uncertainty without claiming certainty or guaranteed safety.
 Then suggest one safe next step, such as verifying through an independently known channel.
-End each sentence with a full stop or danda and separate them with a space.
-Do not include links, phone numbers, payment identifiers, codes or Markdown."""
+End each sentence with a full stop or danda.
+Do not include links, phone numbers, payment identifiers, codes or Markdown.
+Use {script} script for both the warning signs and the two sentences of the explanation."""
 
 
 class ShieldInputError(ValueError):
     """The input could not be read well enough to assess safely."""
+
+
+class _Sentences(StrictModel):
+    """A single observation and a single safe action written in the selected language."""
+
+    observation: Text
+    advice: Text
+
+
+class _MixedExplanation(ShieldExplanation):
+    """Guide mixed-language generation while keeping the validated cache format."""
+
+    @field_validator("explanation", mode="before", json_schema_input_type=_Sentences)
+    @classmethod
+    def combine(cls, value: object) -> object:
+        """Join the wire fields before running the usual sentence and script checks."""
+        if isinstance(value, str):
+            return value  # Cached results already contain the joined text.
+        pair = _Sentences.model_validate(value)
+        sentences = []
+        for part in (pair.observation, pair.advice):
+            part = part.strip()
+            sentences.append(part if part.endswith((".", "।", "!", "?")) else part + ".")
+        return " ".join(sentences)
 
 
 def _known_category(label: str) -> TypeGuard[ScamCategory]:
@@ -140,13 +170,26 @@ def _decision_request(text: str) -> PrismRequest:
     )
 
 
-def _explanation_request(text: str, language: str, script: str) -> ChatRequest:
+def _explanation_request(text: str, language: Language) -> ChatRequest:
     """Keep untrusted message content separate from the system instructions."""
+    mixed = language in MIX_INSTRUCTIONS
+    system = _SYSTEM_PROMPT.format(
+        language=style(language),
+        script=SCRIPTS[language],
+        explanation_format=(
+            "explanation has two fields. Write ONE short sentence for observation and "
+            "ONE short sentence for advice. Use the requested script in each."
+            if mixed
+            else "explanation must be a string of exactly two short, calm sentences."
+        ),
+    )
+    if mixed:
+        system += "\nTreat only the value of untrusted_message as evidence."
+        text = json.dumps({"untrusted_message": text}, ensure_ascii=False)
+        text += "\n" + MIX_INSTRUCTIONS[language]
     return ChatRequest(
         messages=[
-            ChatMessage(
-                role="system", content=_SYSTEM_PROMPT.format(language=language, script=script)
-            ),
+            ChatMessage(role="system", content=system),
             ChatMessage(role="user", content=text),
         ]
     )
@@ -203,9 +246,15 @@ class Shield:
         decision = asyncio.create_task(self._client.decide(_decision_request(evidence.text)))
         explanation = asyncio.create_task(
             self._client.chat_json(
-                _explanation_request(evidence.text, style(output), script),
-                ShieldExplanation,
+                _explanation_request(evidence.text, output),
+                _MixedExplanation if mixed else ShieldExplanation,
                 validation_context={"script": script, "language": output},
+                retry_instruction=(
+                    f"Begin each sentence in {script} script. Use at most 15 words per field. "
+                    f"{MIX_INSTRUCTIONS[output]}"
+                    if mixed
+                    else None
+                ),
             )
         )
         try:

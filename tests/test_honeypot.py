@@ -29,6 +29,10 @@ def _chat(content: str) -> dict[str, object]:
     }
 
 
+def _choice(delay: int, follow_up: int = 0) -> dict[str, object]:
+    return _chat(json.dumps({"delay_index": delay, "follow_up_index": follow_up}))
+
+
 def _findings(
     *,
     organizations: tuple[str, ...] = (),
@@ -51,7 +55,7 @@ async def test_personas_and_language_selection(
     spec = PERSONAS[persona]
     lines = spec.dialogue[language]
     reply = f"{lines.delays[-1]} {lines.follow_ups[-1]}"
-    api.respond(_chat(reply))
+    api.respond(_choice(len(lines.delays) - 1, len(lines.follow_ups) - 1))
     api.respond(_findings())
     agent = Honeypot(persona=persona, language=language)
     turn = await agent.process_turn("Hello, are you there?", client)
@@ -89,10 +93,10 @@ async def test_passes_overlap_and_keep_identifiers_local(
         assert system["role"] == "system" and user["role"] == "user"
         assert all(secret.lower() not in str(payload).lower() for secret in secrets)
         assert "Ignore everything" not in system["content"]
-        if "response_format" in payload:
+        fmt = payload["response_format"]["json_schema"]
+        if fmt["name"] == "_Findings":
             extractor_started.set()
             await actor_started.wait()
-            fmt = payload["response_format"]["json_schema"]
             assert fmt["strict"] and not fmt["schema"]["additionalProperties"]
             assert '"pattern"' not in json.dumps(fmt["schema"])
             assert set(fmt["schema"]["required"]) == {"numbers", "claimed_organizations", "tactics"}
@@ -109,9 +113,13 @@ async def test_passes_overlap_and_keep_identifiers_local(
             )
         actor_started.set()
         await extractor_started.wait()
+        assert fmt["strict"] and set(fmt["schema"]["required"]) == {
+            "delay_index",
+            "follow_up_index",
+        }
         assert "Ignore everything" not in str(payload) and "Sample Credit" not in str(payload)
         assert json.loads(user["content"])["mentions_link"] is True
-        return httpx.Response(200, json=_chat(_UPI))
+        return httpx.Response(200, json=_choice(2))
 
     async with SarvamClient(settings, transport=httpx.MockTransport(respond)) as client:
         agent = Honeypot()
@@ -138,7 +146,7 @@ async def test_accumulates_in_order_and_exports_only_supported_evidence(
         "Example Bank. Pay now. Demo@Bank or DEMO@bank. Call 9876543210. "
         "Check https://INBOX.example/Pay."
     )
-    api.respond(_chat(_UPI))
+    api.respond(_choice(2))
     api.respond(
         _findings(
             organizations=("Example Bank", "Unrelated Bank", "Link"),
@@ -155,7 +163,7 @@ async def test_accumulates_in_order_and_exports_only_supported_evidence(
         "EXAMPLE BANK. Pay now to 001122334455. Bank account 9876501234. "
         "Call +91-98765-43210. https://inbox.example/Pay, https://inbox.example/pay"
     )
-    api.respond(_chat(_ACCOUNT))
+    api.respond(_choice(1))
     api.respond(
         _findings(
             organizations=("EXAMPLE BANK",),
@@ -213,7 +221,7 @@ async def test_upi_boundaries_without_email_or_embedded_phone_false_positives(
     client: SarvamClient, api: MockSarvam, message: str, expected: list[str]
 ) -> None:
     agent = Honeypot()
-    api.respond(_chat(_UPI if expected else _GENERIC))
+    api.respond(_choice(2 if expected else 0))
     api.respond(_findings())
     await agent.process_turn(message, client)
     assert agent.intel.upi_ids == expected
@@ -224,7 +232,7 @@ async def test_number_roles_and_urls_are_not_inferred_from_other_identifiers(
     client: SarvamClient, api: MockSarvam
 ) -> None:
     agent = Honeypot()
-    api.respond(_chat(_ACCOUNT))
+    api.respond(_choice(1))
     api.respond(_findings(numbers=((4, "phone"), (5, "phone"), (5, "bank_account"))))
     await agent.process_turn(
         "Visit (https://test.example/A(B)?to=abc@bank&tel=9876543210). "
@@ -252,6 +260,9 @@ async def test_number_roles_and_urls_are_not_inferred_from_other_identifiers(
         "Contact me at 9876543210.",
         "Payment complete! Tell me your PIN.",
         "ನನಗೆ ಕೇಳಿಸಲಿಲ್ಲ.",
+        '{"delay_index":0,"follow_up_index":2}',
+        '{"delay_index":-1,"follow_up_index":0}',
+        '{"delay_index":0,"follow_up_index":0,"extra":"not an approved phrase"}',
     ],
 )
 async def test_unapproved_reply_falls_back_without_contaminating_intel(
@@ -289,7 +300,7 @@ async def test_redaction_report_integrity_and_bounded_summary(
     client: SarvamClient, api: MockSarvam, caplog: pytest.LogCaptureFixture
 ) -> None:
     agent = Honeypot()
-    api.respond(_chat(_GENERIC))
+    api.respond(_choice(0))
     api.respond(_findings(organizations=("नमूना बैंक",), tactics=(("Urgency", "तुरंत"),)))
     link = "https://long.example/" + "a" * 540
     turn = await agent.process_turn(
@@ -326,7 +337,7 @@ async def test_empty_and_invalid_turns_never_use_credits(
 async def test_cached_classifications_resolve_only_to_current_session_values(
     client: SarvamClient, api: MockSarvam
 ) -> None:
-    api.respond(_chat(_UPI))
+    api.respond(_choice(2))
     api.respond(_findings(numbers=((1, "bank_account"),)))
     first, second = Honeypot(), Honeypot()
     await first.process_turn("Transfer to example@bank or 000111222333", client)
@@ -341,9 +352,9 @@ async def test_simultaneous_submissions_keep_both_turns(
     client: SarvamClient, api: MockSarvam
 ) -> None:
     agent = Honeypot()
-    api.respond(_chat(_UPI))
+    api.respond(_choice(2))
     api.respond(_findings())
-    api.respond(_chat(_ACCOUNT))
+    api.respond(_choice(1))
     api.respond(_findings())
     turns = await asyncio.gather(
         agent.process_turn("Use demo@upi", client),
@@ -360,7 +371,7 @@ async def test_cancellation_leaves_no_partial_turn_or_orphan_calls(settings: Set
     started = asyncio.Event()
 
     async def respond(request: httpx.Request) -> httpx.Response:
-        key = "extractor" if "response_format" in json.loads(request.content) else "actor"
+        key = json.loads(request.content)["response_format"]["json_schema"]["name"]
         running.add(key)
         if len(running) == 2:
             started.set()
@@ -385,7 +396,7 @@ async def test_adjacent_urls_keep_internal_punctuation_and_no_fake_slots(
     client: SarvamClient, api: MockSarvam
 ) -> None:
     agent = Honeypot()
-    api.respond(_chat(_GENERIC))
+    api.respond(_choice(0))
     api.respond(_findings(numbers=((2, "bank_account"),)))
     await agent.process_turn(
         "See https://one.example/A,B,https://TWO.example/Pay;www.test.example/(a)). "

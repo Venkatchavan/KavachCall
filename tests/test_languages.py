@@ -1,6 +1,7 @@
 """Check language coverage, script selection, sharing boundaries and mock voice routing."""
 
 import json
+import re
 from string import Formatter
 from urllib.parse import parse_qs, urlsplit
 
@@ -11,6 +12,7 @@ from app.community import PRACTICE, Warning
 from app.i18n import catalogue, tabs
 from app.languages import (
     LANGUAGES,
+    MIX_INSTRUCTIONS,
     MIXES,
     SCRIPTS,
     VOICES,
@@ -26,7 +28,7 @@ from app.modules.shield import Shield
 from app.samples import SCAMMER, SMS
 from app.services.sarvam_client import SarvamClient, SarvamError
 from tests.fakes import MockSarvam
-from tests.test_shield import _audio_reply, _decisions, _warning
+from tests.test_shield import _audio_reply, _completion, _decisions, _warning
 
 
 def test_language_menu_and_scenario_coverage() -> None:
@@ -68,6 +70,12 @@ def _fields(value: str) -> set[str]:
     return {name for _, name, _, _ in Formatter().parse(value) if name}
 
 
+def _mixed_warning(observation: str, advice: str) -> dict[str, object]:
+    return _completion(
+        json.dumps({"red_flags": [], "explanation": {"observation": observation, "advice": advice}})
+    )
+
+
 @pytest.mark.parametrize("language", LANGUAGES)
 def test_translations_and_family_cards(language: Language) -> None:
     labels = catalogue(language)
@@ -80,6 +88,7 @@ def test_translations_and_family_cards(language: Language) -> None:
             assert has_script(text, SCRIPTS[language]), key
     if language in MIXES:
         base = MIXES[language]
+        assert has_script(MIX_INSTRUCTIONS[language], SCRIPTS[language])
         assert VOICES[language] == VOICES[base]
         assert labels["sample_warning"] != catalogue(base)["sample_warning"]
         assert has_script(labels["sample_warning"], "Latin")
@@ -101,14 +110,23 @@ async def test_shield_speech_receives_selected_language(
 ) -> None:
     statement = catalogue(language)["sample_warning"]
     api.respond(_decisions("kyc_phishing"))
-    api.respond(_warning(statement))
+    if language in MIXES:
+        observation, advice = re.split(r"(?<=[.।]) ", statement, maxsplit=1)
+        api.respond(_mixed_warning(observation, advice))
+    else:
+        api.respond(_warning(statement))
     api.respond(_audio_reply())
     result = await Shield(client).analyze(
         ShieldRequest(source=SMS, language_code=VOICES[language], mix_english=language in MIXES)
     )
     assert result.explanation == statement
     _, chat, voice = api.requests
-    assert style(language) in json.loads(chat.content)["messages"][0]["content"]
+    body = json.loads(chat.content)
+    assert style(language) in body["messages"][0]["content"]
+    if language in MIXES:
+        assert MIX_INSTRUCTIONS[language] in body["messages"][1]["content"]
+        schema = body["response_format"]["json_schema"]["schema"]
+        assert set(schema["$defs"]["_Sentences"]["required"]) == {"observation", "advice"}
     payload = json.loads(voice.content)
     assert payload["text"] == statement and payload["language_code"] == VOICES[language]
 
@@ -117,12 +135,39 @@ async def test_mixed_language_verification_before_speech(
     client: SarvamClient, api: MockSarvam
 ) -> None:
     api.respond(_decisions())
-    api.respond(_warning(catalogue("Telugu")["sample_warning"]))
+    api.respond(_mixed_warning("గడువు తక్కువగా ఉంది.", "సరిచూసుకోండి."))
+    api.respond(_mixed_warning("This message seems rushed.", "Verify it separately."))
     with pytest.raises(SarvamError):
         await Shield(client).analyze(
             ShieldRequest(source=SMS, language_code="te-IN", mix_english=True)
         )
-    assert len(api.requests) == 2
+    assert [r.url.path for r in api.requests] == [
+        "/v2/systemone",
+        "/v2/chat/completions",
+        "/v2/chat/completions",
+    ]
+
+
+async def test_mixed_warning_retry_validates_before_caching_or_playback(
+    client: SarvamClient, api: MockSarvam
+) -> None:
+    bad = "A single English sentence."
+    valid = catalogue("Telugu + English")["sample_warning"]
+    api.respond(_decisions("kyc_phishing"))
+    api.respond(_warning(bad))
+    observation, advice = valid.split(". ", 1)
+    api.respond(_mixed_warning(observation, advice.rstrip(".")))
+    api.respond(_audio_reply())
+    request = ShieldRequest(source=SMS, language_code="te-IN", mix_english=True)
+    detector = Shield(client)
+    for _ in range(2):
+        assert (await detector.analyze(request)).explanation == valid
+    _, first, retry, voice = api.requests
+    original = json.loads(first.content)["messages"]
+    repeated = json.loads(retry.content)["messages"]
+    assert repeated[1] == original[1] and repeated[0] != original[0]
+    assert bad not in retry.content.decode()
+    assert json.loads(voice.content)["text"] == valid
 
 
 @pytest.mark.parametrize(

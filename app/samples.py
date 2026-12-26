@@ -61,7 +61,9 @@ def preview_transport(mode: Mode, language: Language) -> httpx.MockTransport:
             )
         elif mode == "drill":
             text = json.dumps({"reply": sample["sample_caller"], "tactics": ["Urgency"]})
-        elif "response_format" in body:
+        elif body["response_format"]["json_schema"]["name"] == "_DraftChoice":
+            text = json.dumps({"delay_index": 0, "follow_up_index": 0})
+        else:
             text = json.dumps(
                 {
                     "numbers": [],
@@ -73,9 +75,6 @@ def preview_transport(mode: Mode, language: Language) -> httpx.MockTransport:
                     ],
                 }
             )
-        else:
-            options = json.loads(body["messages"][-1]["content"])
-            text = f"{options['delays'][0]} {options['follow_ups'][0]}"
         return httpx.Response(
             200,
             json={

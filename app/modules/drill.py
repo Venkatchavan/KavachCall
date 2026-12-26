@@ -19,7 +19,7 @@ from pydantic import (
     model_validator,
 )
 
-from app.languages import MIXES, has_script
+from app.languages import MIX_INSTRUCTIONS, MIXES, has_script
 from app.models.schemas import (
     BinaryAnswer,
     BinaryQuestion,
@@ -298,15 +298,22 @@ async def _caller_line(
     prompt = (
         "You are acting in a consent-based anti-fraud practice drill. "
         f"Fictional role: {scenario.persona} Speak in {language.style}. "
-        "Write one short in-character reaction to the learner's decision. Convey pressure "
-        "through a fictional claim or deadline. If they end the call, accept their decision. "
-        "Never ask for personal data, codes, payments, secrecy or any real action. "
-        "No numbers, identifiers, links, payment instructions or credential terms. "
-        "Do not repeat the training label. Use at most 35 words. "
+        "Write one short statement from the caller's point of view, under 20 words. "
+        "Describe only the caller's own situation. No questions, demands, instructions, "
+        "numbers, links, credential terms or requests for action. Omit the training label. "
         f"Tag only tactics present in this line from {', '.join(scenario.tactics)}."
     )
     if closing:
-        prompt += " End the scene now without a new request. Use an empty tactics list if needed."
+        prompt += " Accept the decision and end the scene now. Use an empty tactics list if needed."
+    else:
+        prompt += (
+            " The scene is ongoing. Show time pressure using a fictional deadline, even if "
+            "the learner refuses. Include Urgency in tactics. For example, the caller is "
+            "running out of time today. Use words like 'soon' or 'today'. Omit clock times, "
+            "dates, digits and quantities. Adapt that idea to the role and requested language."
+        )
+    if session.language in MIX_INSTRUCTIONS:
+        prompt += "\n" + MIX_INSTRUCTIONS[session.language]
     # Only application-generated labels and previous fictional lines reach the actor.
     state = {
         "turn": session.turn_count + 1,
@@ -328,6 +335,12 @@ async def _caller_line(
             "scenario": session.scenario,
             "closing": "yes" if closing else "no",
         },
+        retry_instruction=(
+            "Use one short statement without any digits, times, codes or questions. "
+            + MIX_INSTRUCTIONS[session.language]
+            if session.language in MIX_INSTRUCTIONS
+            else None
+        ),
     )
 
 

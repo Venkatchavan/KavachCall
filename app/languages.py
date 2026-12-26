@@ -56,6 +56,17 @@ OUTPUT_LANGUAGES = {(voice, lang in MIXES): lang for lang, voice in VOICES.items
 _BASE_SCRIPTS = {**{name: name for name in CODES}, "English": "Latin", "Hindi": "Devanagari"}
 SCRIPTS = {lang: _BASE_SCRIPTS[MIXES.get(lang, lang)] for lang in LANGUAGES}
 
+# Give the model an instruction in the target script even when the input is in English.
+MIX_INSTRUCTIONS: dict[Language, str] = {
+    "Kanglish": "ಕನ್ನಡದಲ್ಲಿ ಬರೆಯಿರಿ. ಪ್ರತಿ ವಾಕ್ಯದಲ್ಲೂ ಕೆಲವು English ಪದಗಳನ್ನು ಸೇರಿಸಿ.",
+    "Hinglish": "हिंदी में लिखें। हर वाक्य में कुछ English शब्द मिलाएँ।",
+    "Telugu + English": "తెలుగులో రాయండి. ప్రతి వాక్యంలో కొన్ని English పదాలు కలపండి.",
+    "Tamil + English": "தமிழில் எழுதுங்கள். ஒவ்வொரு வாக்கியத்திலும் சில English சொற்களைக் கலக்கவும்.",
+    "Malayalam + English": "മലയാളത്തിൽ എഴുതുക. ഓരോ വാക്യത്തിലും ചില English വാക്കുകൾ ചേർക്കുക.",
+    "Gujarati + English": "ગુજરાતીમાં લખો. દરેક વાક્યમાં થોડા English શબ્દો ઉમેરો.",
+    "Bengali + English": "বাংলায় লিখুন। প্রতিটি বাক্যে কিছু English শব্দ মেশান।",
+}
+
 
 def has_script(text: str, script: str) -> bool:
     """Look for letters of a requested script, including in mixed-language text."""
@@ -80,5 +91,8 @@ def style(language: Language) -> str:
     if language == "English":
         return "conversational Indian English"
     if language in MIXES:
-        return f"{language}, mixing {name} in {script} script with English words in Latin script"
+        return (
+            f"{language}, primarily {name} in {script} script with a few "
+            f"English words in Latin script per sentence"
+        )
     return f"natural {name} in {script} script"

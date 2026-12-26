@@ -160,6 +160,8 @@ The sidebar shows how much of today's shared allowance has been used.
 
 One app credit covers one POST attempt, including a retry or failure. For example,
 an uncached text check normally uses two credits, plus one for live speech.
+If a mixed-language warning or drill reply fails validation, Kavach can make
+one additional generation request. Only validated text reaches the voice service.
 Document status and result GETs use only the minute allowance. Cache hits, mock
 speech and local previews cost no app credits. Sarvam bills by product and usage,
 so the counter cannot cap the bill in rupees.[^11]
@@ -261,7 +263,8 @@ The word itself stays off the card.
 ### Honeypot
 
 [Honeypot](app/modules/honeypot.py) drafts an unsent reply using the
-[confused uncle or tech novice auntie](app/prompts/personas.py) persona. A second
+[confused uncle or tech novice auntie](app/prompts/personas.py) persona. Sarvam
+selects two approved phrases by index and Kavach joins them locally. A second
 pass checks claims against the message and deduplicates UPI IDs, phone numbers,
 bank accounts and links. The app never opens reported links or contacts the sender.
 If a model call fails, local patterns can still extract some evidence.

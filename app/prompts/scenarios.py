@@ -38,31 +38,25 @@ class Language:
 
 SCENARIOS: dict[ScenarioId, Scenario] = {
     "job_scam": Scenario(
-        persona="A fictional recruiter offering a job with a suspicious advance fee.",
+        persona="A fictional recruiter rushing to fill a vacancy.",
         tactics=("Urgency", "Authority", "Fear"),
         opening_tactics=("Urgency",),
         openings={lang: catalogue(lang)["opening_job_scam"] for lang in SUPPORTED},
     ),
     "digital_arrest": Scenario(
-        persona=(
-            "A fictional police or CBI impersonator claiming a parcel of illegal goods was seized."
-        ),
+        persona="A fictional police impersonator rushing to close a parcel case.",
         tactics=("Authority", "Fear", "Urgency"),
         opening_tactics=("Authority", "Fear"),
         openings={lang: catalogue(lang)["opening_digital_arrest"] for lang in SUPPORTED},
     ),
     "upi_collect": Scenario(
-        persona=(
-            "A fictional OLX buyer misrepresenting a QR or UPI collect request as incoming money."
-        ),
+        persona="A fictional OLX buyer worried about missing a pickup.",
         tactics=("Urgency", "Fear"),
         opening_tactics=("Urgency",),
         openings={lang: catalogue(lang)["opening_upi_collect"] for lang in SUPPORTED},
     ),
     "kyc_urgent": Scenario(
-        persona=(
-            "A fictional bank manager falsely linking a KYC account freeze to disclosing an OTP."
-        ),
+        persona="A fictional bank manager rushing to finish paperwork before closing time.",
         tactics=("Authority", "Urgency", "Fear"),
         opening_tactics=("Authority", "Fear"),
         openings={lang: catalogue(lang)["opening_kyc_urgent"] for lang in SUPPORTED},

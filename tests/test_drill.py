@@ -285,6 +285,24 @@ async def test_invalid_actor_output_never_reaches_speech(
     assert not session.history and len(api.requests) == 2
 
 
+async def test_mixed_drill_rejects_unsafe_content_before_retry_and_speech(
+    client: SarvamClient, api: MockSarvam
+) -> None:
+    session = DrillSession(scenario="kyc_urgent", language="Telugu + English")
+    rejected = "నాకు OTP చెప్పండి."
+    approved = "ఇవాళ నాకు time చాలా తక్కువగా ఉంది."
+    api.respond(_prism("refused"))
+    api.respond(_chat(rejected, "Urgency"))
+    api.respond(_chat(approved, "Urgency"))
+    api.respond(_audio())
+    turn = await process_turn(session, "I refuse.", client)
+    assert session.turn_count == 1 and turn.reply.endswith(approved)
+    assert len(api.requests) == 4
+    assert all(rejected not in request.content.decode() for request in api.requests)
+    assert rejected not in session.model_dump_json()
+    assert json.loads(api.requests[-1].content)["text"] == turn.reply
+
+
 async def test_empty_or_invalid_replies_do_not_advance(
     client: SarvamClient, api: MockSarvam
 ) -> None:

@@ -10,11 +10,13 @@ import pytest
 
 from app.config import Settings
 from app.core.usage import Counters, LimitReached, SessionBudget
-from app.models.schemas import ChatMessage, ChatRequest, SpeechRequest
+from app.models.schemas import ChatMessage, ChatRequest, ShieldRequest, SpeechRequest
+from app.modules.shield import Shield
 from app.samples import Mode
 from app.services.sarvam_client import SarvamClient
 from app.ui_session import View, Workspace
 from tests.fakes import MockSarvam
+from tests.test_shield import _decisions, _warning
 
 
 def test_atomic_daily_budget_across_sessions(tmp_path: Path) -> None:
@@ -73,6 +75,20 @@ async def test_every_retry_is_limited_before_http(settings: Settings, api: MockS
     async with SarvamClient(settings, budget=budget, transport=api) as client:
         with pytest.raises(LimitReached, match="daily"):
             await client.chat(ChatRequest(messages=[ChatMessage(role="user", content="hello")]))
+    assert len(api.requests) == budget.counters.spent() == 2
+
+
+async def test_mixed_language_retry_respects_the_same_budget(
+    settings: Settings, api: MockSarvam
+) -> None:
+    budget = SessionBudget(settings.model_copy(update={"daily_credit_limit": 2}))
+    api.respond(_decisions())
+    api.respond(_warning("The language is wrong. Do not synthesize this."))
+    async with SarvamClient(settings, budget=budget, transport=api) as client:
+        with pytest.raises(LimitReached, match="daily"):
+            await Shield(client).analyze(
+                ShieldRequest(source="A sample", language_code="te-IN", mix_english=True)
+            )
     assert len(api.requests) == budget.counters.spent() == 2
 
 

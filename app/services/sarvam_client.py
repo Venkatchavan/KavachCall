@@ -325,6 +325,7 @@ class SarvamClient:
         schema: type[ResultT],
         *,
         validation_context: dict[str, str] | None = None,
+        retry_instruction: str | None = None,
     ) -> ResultT:
         """Request schema-constrained JSON and cache only validated responses.
 
@@ -332,6 +333,7 @@ class SarvamClient:
             request: Chat messages and generation budget.
             schema: Strict Pydantic contract for the assistant's JSON object.
             validation_context: Local constraints for Pydantic, excluded from the HTTP body.
+            retry_instruction: Optional system reminder for one rejected model response.
 
         Returns:
             An instance of the requested schema.
@@ -352,15 +354,27 @@ class SarvamClient:
 
         async def create() -> ResultT:
             data = {"model": _CHAT.product, **request.model_dump(mode="json"), **options}
-            reply = await self._request(_CHAT, wire.Completion, payload=data)
-            try:
-                return schema.model_validate_json(reply.text, context=validation_context)
-            except ValidationError:
-                raise SarvamError(
-                    _CHAT.product, "Invalid structured response. Please retry."
-                ) from None
+            for attempt in range(2):
+                reply = await self._request(_CHAT, wire.Completion, payload=data)
+                try:
+                    return schema.model_validate_json(reply.text, context=validation_context)
+                except ValidationError:
+                    if attempt or not retry_instruction:
+                        break
+                    # Use a fixed instruction. Never send a rejected answer back to the model.
+                    messages = [message.model_dump(mode="json") for message in request.messages]
+                    if messages[0]["role"] == "system":
+                        messages[0]["content"] += "\n" + retry_instruction
+                    else:
+                        messages.insert(0, {"role": "system", "content": retry_instruction})
+                    data["messages"] = messages
+            raise SarvamError(_CHAT.product, "Invalid structured response. Please retry.")
 
-        cache_options = {**options, "validation_context": validation_context}
+        cache_options = {
+            **options,
+            "validation_context": validation_context,
+            "retry_instruction": retry_instruction,
+        }
         return await self._cached(_CHAT, request, schema, create, options=cache_options)
 
     async def decide(self, request: PrismRequest) -> PrismResult:
