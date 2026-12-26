@@ -14,7 +14,7 @@ build-backend = "setuptools.build_meta"
 include = ["app", "app.*"]
 
 [tool.setuptools.package-data]
-app = ["ui.css"]
+app = ["ui.css", "locales/*.json", "card.js", "listen.js"]
 
 [tool.setuptools.dynamic]
 dependencies = {file = ["requirements.txt"]}

@@ -1,7 +1,6 @@
 """Strict application contracts, independent of Sarvam's HTTP response envelopes."""
 
 import re
-import unicodedata
 from typing import Annotated, Literal, Self
 
 from pydantic import (
@@ -16,11 +15,15 @@ from pydantic import (
     model_validator,
 )
 
+from app.languages import MIXES, VoiceCode, has_script
+
+ShieldLanguage = VoiceCode
+
 Text = Annotated[str, StringConstraints(min_length=1, pattern=r"\S")]
 LanguageCode = Annotated[str, StringConstraints(pattern=r"^[a-z]{2,3}-[A-Z]{2}$")]
 Probability = Annotated[float, Field(ge=0, le=1)]
 Product = Literal["sarvam-105b", "sarvam-prism", "saaras:v4", "bulbul:v4-flash", "document-ai"]
-ShieldLanguage = Literal["hi-IN", "kn-IN", "ta-IN", "te-IN", "en-IN"]
+
 ScamCategory = Literal["digital_arrest", "upi_collect", "kyc_phishing", "job_scam", "safe"]
 
 
@@ -57,14 +60,14 @@ class ShieldExplanation(StrictModel):
         ):
             raise ValueError("Expected two complete sentences")
         script = info.context.get("script") if info.context else None
-        if script and not all(
-            any(
-                char.isalpha() and unicodedata.name(char, "").startswith(script.upper() + " ")
-                for char in sentence
-            )
-            for sentence in parts[:2]
-        ):
+        if script and not all(has_script(sentence, script) for sentence in parts[:2]):
             raise ValueError("Each sentence must use the requested script")
+        if (
+            info.context
+            and info.context.get("language") in MIXES
+            and not has_script(value, "Latin")
+        ):
+            raise ValueError("Mixed warnings also need English words")
         return value
 
 
@@ -293,10 +296,13 @@ class ShieldRequest(StrictModel):
     source: Text | DocumentRequest | TranscriptionRequest = Field(repr=False)
     language_code: ShieldLanguage = "en-IN"
     hinglish: bool = False
+    mix_english: bool = False
 
     @model_validator(mode="after")
     def check_voice_note(self) -> Self:
         """Keep source-language detection independent from the output language."""
+        if self.mix_english and self.language_code == "en-IN":
+            raise ValueError("Choose an Indian language for mixed English")
         if self.hinglish and self.language_code != "hi-IN":
             raise ValueError("Hinglish requires the Hindi voice")
         if isinstance(self.source, TranscriptionRequest):

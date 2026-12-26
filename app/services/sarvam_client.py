@@ -20,6 +20,7 @@ from tenacity import AsyncRetrying, retry_if_exception, stop_after_attempt, wait
 from app.config import Settings
 from app.core.cache import ContentCache, content_hash
 from app.core.telemetry import measure
+from app.core.usage import SessionBudget
 from app.models.schemas import (
     ChatRequest,
     ChatResult,
@@ -128,6 +129,7 @@ class SarvamClient:
         *,
         transport: httpx.AsyncBaseTransport | None = None,
         cache: ContentCache | None = None,
+        budget: SessionBudget | None = None,
     ) -> None:
         """Configure the pool, credentials, and optional cache.
 
@@ -135,8 +137,10 @@ class SarvamClient:
             settings: Validated environment configuration.
             transport: Optional HTTP transport for testing without network access.
             cache: Optional caller-owned cache for sequential clients in one user session.
+            budget: Host and session limits for the public app. Omit for local transports.
         """
         self._settings = settings
+        self._budget = budget
         self._http = httpx.AsyncClient(
             base_url="https://api.sarvam.ai",
             timeout=httpx.Timeout(65.0, connect=5.0, pool=5.0),
@@ -241,6 +245,8 @@ class SarvamClient:
             path = endpoint.path.format(job_id=job_id)
 
             async def send() -> httpx.Response:
+                if self._budget is not None:
+                    await asyncio.to_thread(self._budget.authorize, billable=job_id is None)
                 metric.attempts += 1
                 metric.status_code = None
                 response = await self._http.request(

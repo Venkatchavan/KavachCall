@@ -1,6 +1,8 @@
 """Environment-backed configuration with no import-time side effects."""
 
-from pydantic import PositiveFloat, PositiveInt, SecretStr, field_validator
+from pathlib import Path
+
+from pydantic import NonNegativeInt, PositiveFloat, PositiveInt, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -29,7 +31,10 @@ class Settings(BaseSettings):
     cache_ttl_seconds: PositiveInt = 300
     cache_max_bytes: PositiveInt = 16 * 1024 * 1024
     document_timeout_seconds: PositiveFloat = 120.0
-    document_poll_seconds: PositiveFloat = 2.0
+    document_poll_seconds: PositiveFloat = 3.0
+    requests_per_minute: PositiveInt = 30
+    daily_credit_limit: NonNegativeInt = 500
+    usage_db: Path = Path("data/kavach.sqlite3")
 
     @field_validator("sarvam_api_key_llm", "sarvam_api_key_voice", "sarvam_api_key_doc")
     @classmethod

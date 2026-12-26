@@ -18,9 +18,11 @@ what happened. They can do all three without contacting the sender.
 
 ## 🎯 Try the three modes
 
-Open the app, choose **English, Hindi, Kannada, Tamil or Hinglish** in the sidebar
-and click **Try Sample** on any tab. Each example uses fictional details.
-You can try all three without uploading a file or recording your voice.
+Open the app and click **Try Sample** in Shield. Read the warning, then choose
+**Practice this scam** to rehearse a reply to a fictional caller. Only the scam
+category and your language carry over. Your message stays out of the drill.
+
+Each tab has a fictional sample you can try without uploading a file or recording your voice.
 
 | Tab | Sample | What to look for |
 | --- | --- | --- |
@@ -28,8 +30,16 @@ You can try all three without uploading a file or recording your voice.
 | **Drill (Train)** | An OLX buyer's UPI collect request | A practice refusal, the caller's tactics and a Family Safe-Word Card |
 | **Honeypot (Counter)** | A fake bank asking for a fee | An unsent draft, the extracted UPI ID and link, and a downloadable report |
 
+### Choose a language or listen
+
+The sidebar offers **15 choices** across all three modes. Pick English, Kannada,
+Hindi, Telugu, Tamil, Malayalam, Gujarati or Bengali. Each of the seven Indian
+languages also has an English mix, including Kanglish and Hinglish. Mixed replies
+combine the local script with English words and use the corresponding Indian
+language voice.
+
 Try the Shield sample in **Hindi**, then switch to **Kannada** and run it again.
-The English SMS stays the same. The [Kannada preview](app/samples.py) explains
+The English SMS stays the same. The [Kannada preview](app/locales/kannada.json) explains
 the pressure tactic in two sentences.
 
 > ಸಂದೇಶವು ತುರ್ತು ಒತ್ತಡ ಹೇರಿ ಬ್ಯಾಂಕ್ ವಿವರ ಕೇಳುತ್ತದೆ. ಲಿಂಕ್ ತೆರೆಯದೆ ನಿಮ್ಮ ಬ್ಯಾಂಕಿನಲ್ಲೇ ಪರಿಶೀಲಿಸಿ.
@@ -37,16 +47,22 @@ the pressure tactic in two sentences.
 The live wording can vary. The risk score describes one message. It cannot verify
 the sender or establish the model's overall accuracy.
 
+**Senior mode** enlarges text and controls. On an empty form it opens the voice
+recorder. Tap the microphone to record and grant permission if prompted. **Listen**
+uses an available browser voice for instructions, practice openings and fixed
+safety tips. Voice availability and automatic playback depend on the device.
+
 ### Live results and sample previews
 
 - **Live** in the Sarvam Telemetry panel means the app called a service. Live
   samples can use API credits. **Cached** means the app reused a previous result.
 - **Local preview · simulated responses** marks a [fixed example](app/samples.py).
   Samples can use this path when keys are missing, a service fails or a request
-  takes longer than seven seconds. Custom messages never receive a sample verdict.
-- **Mock TTS** is on by default. It silences spoken output while text analysis and voice
-  transcription can still be live. Turn it off and run Shield or Drill again to
-  hear a spoken response.
+  takes longer than seven seconds. Samples also work when a usage limit is reached.
+  Custom messages never receive a sample verdict.
+- **Mock TTS** is on by default and skips Bulbul. Transcription and text analysis
+  can still be live. Turn it off and rerun Shield or Drill to hear the generated
+  reply. Senior mode requests playback once for a new reply on the active tab.
 
 ## 🚀 Run locally
 
@@ -103,8 +119,11 @@ SARVAM_API_KEY_VOICE=
 SARVAM_API_KEY_DOC=
 CACHE_TTL_SECONDS=300
 CACHE_MAX_BYTES=16777216
-DOCUMENT_POLL_SECONDS=2
+DOCUMENT_POLL_SECONDS=3
 DOCUMENT_TIMEOUT_SECONDS=120
+REQUESTS_PER_MINUTE=30
+DAILY_CREDIT_LIMIT=500
+USAGE_DB=data/kavach.sqlite3
 ```
 
 ### Streamlit Community Cloud
@@ -124,7 +143,30 @@ SARVAM_API_KEY_VOICE = ""
 SARVAM_API_KEY_DOC = ""
 MOCK_TTS = true
 ENABLE_CACHE = true
+REQUESTS_PER_MINUTE = 30
+DAILY_CREDIT_LIMIT = 500
 ```
+
+### Control public usage
+
+The [request limits](app/core/usage.py) apply before each live HTTP attempt.
+The sidebar shows how much of today's shared allowance has been used.
+
+| Setting | Default | What it controls |
+| --- | --- | --- |
+| `REQUESTS_PER_MINUTE` | 30 | Attempts per Streamlit session in a rolling 60 seconds, including retries and document status checks |
+| `DAILY_CREDIT_LIMIT` | 500 | POST attempts across sessions on one host, resetting at midnight IST. Set to `0` to pause live requests |
+| `USAGE_DB` | `data/kavach.sqlite3` | Writable SQLite file for daily totals and optional regional counts |
+
+One app credit covers one POST attempt, including a retry or failure. For example,
+an uncached text check normally uses two credits, plus one for live speech.
+Document status and result GETs use only the minute allowance. Cache hits, mock
+speech and local previews cost no app credits. Sarvam bills by product and usage,
+so the counter cannot cap the bill in rupees.[^11]
+
+The app pauses live submissions if it cannot update the counter. The default
+database is local to one host. Redeployments on temporary storage can reset the
+counts, and separate replicas each have their own allowance.
 
 ### Verify live analysis
 
@@ -148,7 +190,7 @@ finishes.
 ```mermaid
 flowchart TB
     accTitle: Kavach AI request flow
-    accDescr: Shield analyses one item, Drill scores a practice response, and Honeypot extracts evidence from a chat. Each mode returns results to the same Streamlit session.
+    accDescr: Shield analyses one item and can open a matching Drill without copying the message. Drill scores practice responses. Honeypot extracts evidence from a chat.
 
     session["Streamlit session<br/>Choose a language"] --> shield["Shield<br/>Text, file or voice"]
     session --> drill["Drill<br/>Text or voice reply"]
@@ -158,8 +200,9 @@ flowchart TB
     drill --> practise["Prism then 105B<br/>Assess and reply"]
     honeypot --> extract["Patterns and 105B<br/>Extract and draft"]
 
-    analyse --> warning(["Risk and warning"])
-    practise --> score(["Score and family card"])
+    analyse --> warning(["Risk and family warning"])
+    warning -->|Category and language| drill
+    practise --> score(["Score and safe-word card"])
     extract --> report(["Draft and incident report"])
 
     classDef module fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#1e3a5f
@@ -176,18 +219,37 @@ independently of the selected output language. An empty transcript or incomplete
 document stops the check. Prism estimates risk while 105B explains the warning
 signs in parallel. Bulbul can read the validated explanation aloud.
 
-- **Screenshots and PDFs** work with JPEG, PNG or PDF files up to 100 MiB. The
-  file picker also lists WebP, which [validation](app/models/schemas.py) rejects.
-  Export WebP as PNG first.
+- **Screenshots and documents** can be JPEG, PNG, TIFF, PDF or static WebP up to
+  100 MiB.[^12] The [upload handler](app/uploads.py) converts WebP to PNG locally
+  before sending it to Document AI. It rejects damaged or animated WebP files
+  and images in that format over 16 million pixels.
 - **Voice notes** can be recorded or uploaded. Keep clips to 30 seconds or
-  less.[^5] The upload limit is 15 MB. Supported extensions include WAV, MP3,
+  less.[^5] The upload limit is 15 MiB. Supported extensions include WAV, MP3,
   OGG, Opus, M4A, WebM and FLAC.
-- **Hinglish** mixes Hindi in Devanagari with English and uses the Hindi voice.
+
+After a warning, open **Family warning card** to review the advice. **Share on
+WhatsApp** opens a text draft. You choose the recipient and send it yourself.[^13]
+**Save image** creates a 1080 × 1080 PNG in your browser. Both use fixed advice
+for the category and language, with no message, personal details or uploaded files.
+
+### Regional scam trends
+
+Open **Regional scam trends** under Shield. Filter by one of six broad regions or
+turn on **Show fictional data** to explore a separate demo. Live charts count
+voluntary checks over the last 30 days. A region and scam type need at least
+three contributions together to appear in any chart or total. The figures cannot
+establish how common a crime is.
+
+Only a fresh live classification of a custom message or file flagged for a scam
+offers **Add to regional counts**. Select a region and click the button to add
+one count. Kavach stores the day, region, scam type and total. It never infers
+your location. Samples and cached classifications are excluded.
 
 ### Drill
 
-[Drill](app/modules/drill.py) offers [three scenarios](app/prompts/scenarios.py)
-covering digital arrest, a UPI collect request and urgent KYC. Use invented details.
+[Drill](app/modules/drill.py) offers [four scenarios](app/prompts/scenarios.py)
+covering digital arrest, a UPI collect request, urgent KYC and a recruiter asking
+for an advance fee. Use invented details.
 One learner reply and one practice response count as a turn. The drill ends after
 six turns or when the learner says they will hang up, block or report the caller.
 
@@ -215,7 +277,8 @@ API also accepts an original `received_at` timestamp.
 Remove personal details before submitting anything. Live requests can send text,
 recordings and documents to Sarvam. Automatic masking can miss sensitive details.
 **Clear session** removes the app's conversations, uploads, results, cache and
-metrics for that session. Keep any reports you have downloaded private.
+metrics for that session. It preserves request limits and cannot undo voluntary
+contributions. Keep any reports you have downloaded private.
 
 - **API calls** counts network attempts, including retries. The client retries
   HTTP 429 and 5xx responses up to three attempts in total. The sidebar lists the
@@ -238,19 +301,23 @@ make check   # Ruff lint and formatting checks, then strict mypy
 
 Run pytest directly with `.venv/bin/python -m pytest -q`. To check just the
 Streamlit interface, use `.venv/bin/python -m pytest -q tests/test_ui.py`.
-This checks that the Cloud entry point starts in an isolated Python interpreter.
+The suite checks Cloud startup in an isolated interpreter, all 15 language
+choices, file conversion, voice routing, card contents, regional privacy and
+concurrent requests against the same daily limit.
 
 <details>
 <summary>Call the modules from Python</summary>
 
-This example uses live language-model credits. The shared client owns its cache
-until it closes. Pass a client to each Honeypot turn so conversation state can
+This example uses live language-model credits. Pass a `SessionBudget` to the
+Python client to apply the app's limits. Keep the same budget across clients
+for one session. Pass a client to each Honeypot turn so conversation state can
 outlive a single event loop.
 
 ```python
 import asyncio
 
 from app.config import Settings
+from app.core.usage import SessionBudget
 from app.models.schemas import ShieldRequest
 from app.modules.drill import DrillSession, evaluate_session, process_turn
 from app.modules.honeypot import Honeypot
@@ -259,7 +326,8 @@ from app.services.sarvam_client import SarvamClient
 
 
 async def example() -> None:
-    async with SarvamClient(Settings(mock_tts=True)) as client:
+    settings = Settings(mock_tts=True)
+    async with SarvamClient(settings, budget=SessionBudget(settings)) as client:
         result = await Shield(client).analyze(
             ShieldRequest(source="A recruiter wants an interview fee.", language_code="kn-IN")
         )
@@ -282,21 +350,11 @@ asyncio.run(example())
 
 ---
 
-## 🛠️ Proposed improvements
+## 🛠️ Evaluation still needed
 
-These are candidates for future releases, in priority order.
-
-1. **Limit public API spending.** Add per-session request limits and a shared daily
-   budget. When the budget runs out, keep the labelled samples available and tell
-   people when live checks will resume.
-2. **Make uploads predictable.** Use a single list of file formats for the picker
-   and validator, and test every advertised format end to end.
-3. **Connect Shield to Drill.** Offer a matching practice scenario after a KYC,
-   UPI or digital arrest warning. Carry over only the category and language so
-   the original message stays out of the practice chat.
-4. **Measure missed scams and false alarms.** Test fictional scams alongside
-   legitimate messages in each supported language. Publish both error rates by
-   language and input type.
+The automated tests check app behaviour with controlled responses. Measuring
+missed scams and false alarms requires a separate set of labelled scam and
+legitimate messages for each language and input type.
 
 ## 🔗 References
 
@@ -310,3 +368,6 @@ These are candidates for future releases, in priority order.
 [^8]: Streamlit. [Deploy an app](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy).
 [^9]: Streamlit. [Community Cloud secrets](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/secrets-management) and [root-level environment variables](https://docs.streamlit.io/develop/concepts/connections/secrets-management).
 [^10]: Streamlit. [AppTest API](https://docs.streamlit.io/develop/api-reference/app-testing/st.testing.v1.apptest).
+[^11]: Sarvam AI. [API pricing](https://www.sarvam.ai/api-pricing).
+[^12]: Sarvam AI. [Document AI languages, formats and limits](https://docs.sarvam.ai/doc-ai/api/document-intelligence/languages-formats-limits).
+[^13]: WhatsApp. [How to use click to chat](https://faq.whatsapp.com/5913398998672934).

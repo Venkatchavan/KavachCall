@@ -11,6 +11,9 @@ from pydantic import SecretStr
 from app.config import Settings
 from app.core.cache import ContentCache
 from app.core.telemetry import observe
+from app.core.usage import LimitReached, SessionBudget
+from app.i18n import translate
+from app.languages import MIXES, VOICES, Language
 from app.models.schemas import (
     DocumentRequest,
     ScamAnalysisResult,
@@ -23,11 +26,10 @@ from app.modules.honeypot import Honeypot
 from app.modules.shield import Shield
 from app.prompts.personas import PersonaId
 from app.prompts.scenarios import ScenarioId
-from app.samples import SCAMMER, SMS, UPI_REPLY, VOICES, Language, Mode, preview_transport
+from app.samples import SCAMMER, SMS, Mode, preview_transport
 from app.services.sarvam_client import SarvamClient, SarvamError
 
 Input = str | DocumentRequest | TranscriptionRequest
-SAMPLES: dict[Mode, str] = {"shield": SMS, "drill": UPI_REPLY, "honeypot": SCAMMER}
 
 
 @dataclass(frozen=True)
@@ -70,14 +72,18 @@ class View:
     sample: bool = False
     preview: bool = False
     error: str = ""
+    limit: str = ""
+    can_contribute: bool = False
+    contributed: bool = False
 
 
 class Workspace:
     """One browser session with sequential jobs and a bounded cache of successful calls."""
 
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, budget: SessionBudget | None = None) -> None:
         """Retain no HTTP clients or credentials between actions."""
         self.activity = Activity()
+        self.budget = budget or SessionBudget(settings)
         self.cache = (
             ContentCache(max_bytes=settings.cache_max_bytes, ttl_seconds=settings.cache_ttl_seconds)
             if settings.enable_cache
@@ -112,15 +118,25 @@ class Workspace:
     ) -> None:
         """Run one action. Only an omitted input selects a fixed example and enables preview."""
         sample = value is None
-        source = SAMPLES[mode] if sample else value
-        assert source is not None
+        source = value
+        if source is None:
+            source = {
+                "shield": SMS,
+                "drill": translate(view.language, "sample_reply"),
+                "honeypot": SCAMMER,
+            }[mode]
         needs_voice = mode != "honeypot" and not settings.mock_tts
         preview = sample and (
             not settings.sarvam_api_key_llm or (needs_voice and not settings.sarvam_api_key_voice)
         )
         view.error = ""
+        view.limit = ""
         if mode == "shield":
             view.shield = None
+            view.sample = False
+            view.preview = False
+            view.can_contribute = False
+            view.contributed = False
 
         async def perform(offline: bool) -> None:
             config = settings
@@ -139,10 +155,13 @@ class Workspace:
                 )
             started = perf_counter()
             observed = False
+            classified = False
 
             def record(metric: TelemetryMetric) -> None:
-                nonlocal observed
+                nonlocal observed, classified
                 observed = True
+                if metric.product == "sarvam-prism" and metric.outcome == "success":
+                    classified = True
                 self.activity.queue.put(
                     Event(
                         mode,
@@ -154,14 +173,25 @@ class Workspace:
                 )
 
             with observe(record):
-                async with SarvamClient(config, cache=self.cache, transport=transport) as client:
+                async with SarvamClient(
+                    config,
+                    cache=self.cache,
+                    transport=transport,
+                    budget=None if offline else self.budget,
+                ) as client:
                     if mode == "shield":
                         request = ShieldRequest(
                             source=source,
                             language_code=VOICES[view.language],
-                            hinglish=view.language == "Hinglish",
+                            mix_english=view.language in MIXES,
                         )
                         view.shield = await Shield(client).analyze(request)
+                        view.can_contribute = (
+                            not sample
+                            and source != SMS
+                            and classified
+                            and view.shield.category != "safe"
+                        )
                         view.silent = config.mock_tts
                         if not observed:
                             # A full-result hit bypasses every individual model endpoint.
@@ -188,5 +218,8 @@ class Workspace:
         try:
             async with asyncio.timeout(7):
                 await perform(False)
+        except LimitReached as exc:
+            view.limit = exc.reason
+            await perform(True)
         except (TimeoutError, SarvamError):
             await perform(True)

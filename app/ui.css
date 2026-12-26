@@ -44,17 +44,22 @@
 }
 [data-testid="stTabs"] [role="tab"] {
   flex: 1 0 auto; justify-content: center; padding: .65rem 1rem;
-  background: transparent; color: #52676a; height: 2.95rem; border-radius: .72rem;
+  background: transparent; color: #52676a; height: auto; min-height: 3rem;
+  border-radius: .72rem; white-space: normal;
 }
-[data-testid="stTabs"] [role="tab"] p {font-size: .98rem; font-weight: 600;}
+/* Leave vertical space for combining marks and wrapped tab names. */
+[data-testid="stTabs"] [role="tab"] p {
+  font-size: .98rem; font-weight: 600; line-height: 1.5; white-space: normal;
+}
 [data-testid="stTabs"] [role="tab"][aria-selected="true"] {
   background: white; color: var(--forest); box-shadow: 0 1px 4px #18423117;
 }
 [data-testid="stTabs"] [data-baseweb="tab-highlight"],
 [data-testid="stTabs"] [data-baseweb="tab-border"] {display: none;}
 [role="tabpanel"] {padding-top: .5rem;}
-[role="tabpanel"] h2 {font-size: clamp(1.65rem, 3vw, 2.15rem); letter-spacing: -.045rem; padding-bottom: .25rem;}
-[role="tabpanel"] h3 {font-size: 1.2rem; line-height: 1.35; padding: 0; letter-spacing: -.02rem;}
+[role="tabpanel"] h2, [role="tabpanel"] h3 {letter-spacing: normal; line-height: 1.42;}
+[role="tabpanel"] h2 {font-size: clamp(1.65rem, 3vw, 2.15rem); padding-bottom: .25rem;}
+[role="tabpanel"] h3 {font-size: 1.2rem; padding: 0;}
 [role="tabpanel"] [data-testid="stHorizontalBlock"] {align-items: flex-start;}
 [class*="_card"], .st-key-training_results {
   background: #fff; border-radius: 1.1rem; border: 1px solid var(--rule);
@@ -112,14 +117,51 @@
 .bubble.outgoing {margin: 0 0 0 7%; background: var(--mint); border-radius: .85rem .85rem .2rem .85rem;}
 .bubble.outgoing small {color: var(--forest);}
 .indicator {border-top: 1px solid var(--rule); padding: .65rem 0 0;}
+
+/* Keep the original three modes. Sharing and regional counts stay inside Shield. */
+.st-key-masthead {align-items: center; margin-bottom: .6rem;}
+.st-key-masthead .masthead {margin: 0; white-space: nowrap;}
+.st-key-masthead .brand {white-space: nowrap;}
+.st-key-masthead [data-testid="stCheckbox"] {width: fit-content;}
+[role="tabpanel"] [data-testid="stExpander"] details {border-radius: .9rem; background: #fff;}
+.family-warning {
+  padding: 1.35rem; white-space: pre-line; font-size: 1.04rem; font-weight: 550;
+  line-height: 1.65; color: #fff; border-radius: 1rem; background: #0a534a;
+  border-left: .42rem solid #83dab0; overflow-wrap: anywhere;
+}
+.family-warning::first-line {color: #d5fae4; font-size: 1.18rem; font-weight: 700;}
+.trend {padding: 1.1rem; border-radius: 1rem; background: #f3f8f6;}
+.trend-row {margin-top: .85rem; color: var(--ink);}
+.trend-row > div:first-child {display: flex; justify-content: space-between; gap: .6rem;}
+.trend-row .meter {background: #dae9e3; margin-top: .35rem; height: .65rem;}
+.trend-row b {font-variant-numeric: tabular-nums;}
+.st-key-trends [data-testid="stMetricValue"] {font-size: 1.5rem; white-space: normal;}
+.st-key-trends [data-testid="stMetricValue"] > div {white-space: normal; line-height: 1.4;}
+[data-testid="stMain"]:has(.senior-mode) [role="tabpanel"] :is(p,li,textarea,.explanation,.bubble,.indicator,.flags) {
+  font-size:1.2rem; line-height:1.7;
+}
+[data-testid="stMain"]:has(.senior-mode) [role="tabpanel"] :is(button, [role="radio"]) {
+  min-height:3.5rem;
+}
+[data-testid="stMain"]:has(.senior-mode) [role="tab"] p {font-size:1.08rem;}
+[data-testid="stMain"]:has(.senior-mode) [role="tabpanel"] small {font-size:1rem;}
+[data-testid="stMain"]:has(.senior-mode) [role="tabpanel"] .empty-result {min-height: 230px;}
+[data-testid="stMain"]:has(.senior-mode) [data-testid="stAudioInput"] button {
+  min-width: 3.25rem; min-height: 3.25rem;
+}
 @media (max-width: 780px) {
   [data-testid="stMainBlockContainer"] {padding: 3.7rem 1rem 2rem;}
   .brand h1 {font-size: 1.3rem;}
   .mark {width: 29px; height: 32px;}
-  .masthead a {font-size: .8rem; padding: .5rem .7rem;}
-  [data-testid="stTabs"] [role="tab"] {flex: 1 1 0; min-width: 0; height: 3.5rem; padding: .3rem .2rem; text-align: center;}
-  [data-testid="stTabs"] [role="tab"] p {font-size: .8rem; line-height: 1.35; white-space: normal;}
   .empty-result {min-height: 230px;}
+  .st-key-masthead {flex-wrap:wrap; row-gap:.75rem;}
+  .st-key-masthead .masthead a {font-size: .8rem; padding:.45rem .65rem;}
+  [data-testid="stTabs"] [role="tab"] {
+    min-height: 3.8rem; min-width: 0; flex: 1 1 0; padding: .3rem .2rem; text-align: center;
+  }
+  [data-testid="stTabs"] [role="tab"] p {overflow-wrap:anywhere; font-size:.85rem;}
+  [data-testid="stMain"]:has(.senior-mode) [role="tab"] p {font-size:.97rem;}
+  [data-testid="stMain"]:has(.senior-mode) [role="tabpanel"] button p {font-size:1.04rem;}
 }
 @media (max-width: 640px) {
   /* Put a completed check above the editor when Streamlit stacks the columns. */

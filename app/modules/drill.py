@@ -19,6 +19,7 @@ from pydantic import (
     model_validator,
 )
 
+from app.languages import MIXES, has_script
 from app.models.schemas import (
     BinaryAnswer,
     BinaryQuestion,
@@ -59,14 +60,19 @@ _DIGIT_WORDS = re.compile(
     r"(?<!\w)(?:(?:zero|one|two|three|four|five|six|seven|eight|nine|"
     r"शून्य|एक|दो|तीन|चार|पाँच|पांच|छह|सात|आठ|नौ|"
     r"ಸೊನ್ನೆ|ಒಂದು|ಎರಡು|ಮೂರು|ನಾಲ್ಕು|ಐದು|ಆರು|ಏಳು|ಎಂಟು|ಒಂಬತ್ತು|"
-    r"பூஜ்ஜியம்|ஒன்று|இரண்டு|மூன்று|நான்கு|ஐந்து|ஆறு|ஏழு|எட்டு|ஒன்பது)"
+    r"பூஜ்ஜியம்|ஒன்று|இரண்டு|மூன்று|நான்கு|ஐந்து|ஆறு|ஏழு|எட்டு|ஒன்பது|"
+    r"సున్నా|ఒకటి|రెండు|మూడు|నాలుగు|ఐదు|ఆరు|ఏడు|ఎనిమిది|తొమ్మిది|"
+    r"പൂജ്യം|ഒന്ന്|രണ്ട്|മൂന്ന്|നാല്|അഞ്ച്|ആറ്|ഏഴ്|എട്ട്|ഒമ്പത്|"
+    r"શૂન્ય|એક|બે|ત્રણ|ચાર|પાંચ|છ|સાત|આઠ|નવ|"
+    r"শূন্য|এক|দুই|তিন|চার|পাঁচ|ছয়|সাত|আট|নয়)"
     r"(?!\w)[\s,-]*){3,}",
     re.IGNORECASE,
 )
 _UNSAFE_LINE = re.compile(
     r"\d|@|://|www\.|\b(?:otp|pin|aadhaar|password|cvv|upi|qr|pay|transfer|send money)\b|"
     r"\b[\w-]+\.(?:com|in|org|net|io|app)\b|"
-    r"ओटीपी|पिन|आधार|ಒಟಿಪಿ|ಪಿನ್|ಆಧಾರ್|ஓடிபி|பின் எண்|ஆதார்",
+    r"ओटीपी|पिन|आधार|ಒಟಿಪಿ|ಪಿನ್|ಆಧಾರ್|ஓடிபி|பின் எண்|ஆதார்|"
+    r"ఓటీపీ|పిన్|ఆధార్|ഒടിപി|പിൻ നമ്പർ|ആധാർ|ઓટીપી|પિન|આધાર|ওটিপি|পিন|আধার",
     re.IGNORECASE,
 )
 
@@ -112,7 +118,10 @@ class DrillSession(StrictModel):
     @classmethod
     def normalize_language(cls, value: object) -> object:
         """Allow language names from a case-insensitive selector."""
-        return value.strip().capitalize() if isinstance(value, str) else value
+        if isinstance(value, str):
+            name = value.strip().casefold()
+            return next((lang for lang in LANGUAGES if lang.casefold() == name), value)
+        return value
 
     @field_validator("history")
     @classmethod
@@ -203,11 +212,10 @@ class _CallerLine(StrictModel):
                 raise ValueError("Tactic is outside the selected scenario")
             if len(self.reply.split()) + len(language.practice_label.split()) >= 40:
                 raise ValueError("Practice line must be shorter than forty words")
-            if not any(
-                c.isalpha() and unicodedata.name(c, "").startswith(language.script.upper() + " ")
-                for c in self.reply
-            ):
+            if not has_script(self.reply, language.script):
                 raise ValueError("Practice line uses the wrong script")
+            if info.context["language"] in MIXES and not has_script(self.reply, "Latin"):
+                raise ValueError("Mixed practice lines also need English words")
         return self
 
 

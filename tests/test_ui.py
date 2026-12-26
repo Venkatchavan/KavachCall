@@ -1,6 +1,7 @@
 """Streamlit interaction checks with isolated settings and no network access."""
 
 import asyncio
+import io
 import json
 import subprocess
 import sys
@@ -8,17 +9,22 @@ import threading
 from base64 import b64encode
 from pathlib import Path
 from typing import get_args
+from urllib.parse import parse_qs, urlsplit
 
 import httpx
 import pytest
+from PIL import Image
 from streamlit.testing.v1 import AppTest
 
 from app.config import Settings
 from app.core.telemetry import measure, observe
+from app.i18n import catalogue, tabs
+from app.languages import LANGUAGES, VOICES, display_name
 from app.models.schemas import TelemetryMetric
-from app.samples import SMS, Language, preview_transport
+from app.samples import SMS, Language, Mode, preview_transport
 from app.ui_session import Workspace
 from tests.fakes import wav_bytes
+from tests.test_shield import _decisions, _warning
 
 _UI = Path(__file__).resolve().parents[1] / "app" / "ui.py"
 
@@ -59,7 +65,9 @@ def test_all_three_sample_buttons_and_clear_session() -> None:
         "🎯 Drill (Train)",
         "🍯 Honeypot (Counter)",
     ]
-    assert app.selectbox(key="language").options == list(get_args(Language))
+    assert app.selectbox(key="language").options == [
+        display_name(lang) for lang in get_args(Language)
+    ]
     assert app.toggle(key="mock").value
     assert not app.session_state.work.activity.recent
     for mode in ("shield", "drill", "honeypot"):
@@ -249,3 +257,226 @@ def test_upload_controls_and_return_to_sample(
     assert not app.exception and app.text_area(key="sms").value == SMS
     assert app.session_state.work.shield("English").preview
     assert len(calls) == 1
+
+
+def test_senior_mode_practice_and_language_switching() -> None:
+    """Switch the visible scenario without mixing conversations or recording on load."""
+    app = _app()
+    state = app.session_state
+    app.toggle(key="senior").set_value(True).run()
+    assert state.source == "Voice note" and state.audio_source == "Record"
+    assert not state.recording and state.work.activity.calls == 0
+    app.button(key="sample_shield").click().run()
+    components = {e.key: json.loads(e.proto.json) for e in app.get("bidi_component")}
+    assert components["listen_advice"]["text"] == catalogue("English")["tip_kyc_phishing"]
+    assert all(SMS not in str(data) for data in components.values())
+    assert "contribute" not in {button.key for button in app.button}
+    app.button(key="practice").click().run()
+    assert state.scenario == "kyc_urgent"
+    for language in LANGUAGES:
+        app.selectbox(key="language").select(language).run()
+        assert not app.exception and not app.error
+        assert [tab.label for tab in app.tabs] == tabs(language)
+        assert state.modes == tabs(language)[1] and state.scenario == "kyc_urgent"
+        assert app.button(key="analyze").label == catalogue(language)["analyze"]
+        assert app.button(key="sample_drill").label == catalogue(language)["sample"]
+        session = state.work.training(language, "kyc_urgent").drill
+        assert session.turn_count == 0 and SMS not in session.opening
+        components = {e.key: json.loads(e.proto.json) for e in app.get("bidi_component")}
+        assert components["listen_opening"]["lang"] == VOICES[language]
+        assert components["listen_opening"]["text"] == session.opening
+    app.toggle(key="senior").set_value(False).run()
+    assert not app.exception and not app.get("bidi_component")
+    assert state.source == "Message"
+
+
+def test_senior_playback_only_once_on_the_active_tab(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Identical audio results must never render competing players."""
+    mode: Mode = "shield"
+
+    async def endpoint(_: object, request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/text-to-speech":
+            return httpx.Response(200, json={"audios": [b64encode(wav_bytes()).decode("ascii")]})
+        return await preview_transport(mode, "English").handle_async_request(request)
+
+    monkeypatch.setenv("SARVAM_API_KEY_LLM", "test-llm")
+    monkeypatch.setenv("SARVAM_API_KEY_VOICE", "test-voice")
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", endpoint)
+    app = _app()
+    app.toggle(key="senior").set_value(True).run()
+    app.toggle(key="mock").set_value(False).run()
+    app.button(key="sample_shield").click().run()
+    assert [player.proto.autoplay for player in app.get("audio")] == [True]
+    app.button(key="practice").click().run()
+    assert not app.get("audio")
+    mode = "drill"
+    app.chat_input(key="learner").set_value("I'll check").run()
+    assert not app.exception
+    assert [player.proto.autoplay for player in app.get("audio")] == [True]
+    app.run()
+    assert [player.proto.autoplay for player in app.get("audio")] == [False]
+
+
+def test_loading_sample_clears_custom_result_in_other_languages(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    language: Language = "English"
+
+    async def endpoint(_: object, request: httpx.Request) -> httpx.Response:
+        return await preview_transport("shield", language).handle_async_request(request)
+
+    monkeypatch.setenv("SARVAM_API_KEY_LLM", "test-llm")
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", endpoint)
+    app = _app()
+    state = app.session_state
+    original = "A different message to check"
+    app.text_area(key="sms").set_value(original).run()
+    app.button(key="analyze").click().run()
+    assert state.work.shield("English").can_contribute
+    app.toggle(key="senior").set_value(True).run()
+    assert state.source == "Message" and app.text_area(key="sms").value == original
+    language = "Kannada"
+    app.selectbox(key="language").select(language).run()
+    app.button(key="sample_shield").click().run()
+    language = "English"
+    app.selectbox(key="language").select(language).run()
+    assert not app.exception and state.sms == SMS
+    assert state.work.shield(language).shield is None
+    assert not state.work.shield(language).can_contribute
+    app.button(key="analyze").click().run()
+    assert state.work.shield(language).shield is not None
+    assert not state.work.shield(language).can_contribute
+
+
+@pytest.mark.parametrize(
+    ("category", "scenario"),
+    [
+        ("safe", None),
+        ("job_scam", "job_scam"),
+        ("kyc_phishing", "kyc_urgent"),
+        ("digital_arrest", "digital_arrest"),
+        ("upi_collect", "upi_collect"),
+    ],
+)
+def test_practice_uses_only_the_category_and_current_language(
+    category: str, scenario: str | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    language = "Gujarati + English"
+    labels = catalogue(language)
+
+    async def endpoint(_: object, request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/v2/systemone":
+            return httpx.Response(200, json=_decisions(category, 0.01 if not scenario else 0.97))
+        return httpx.Response(200, json=_warning(labels["sample_warning"]))
+
+    monkeypatch.setenv("SARVAM_API_KEY_LLM", "test-llm")
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", endpoint)
+    app = _app()
+    app.selectbox(key="language").select(language).run()
+    app.text_area(key="sms").set_value("Private custom message").run()
+    app.button(key="analyze").click().run()
+    assert not app.exception and not app.error
+    state = app.session_state
+    assert state.work.shield(language).shield.category == category
+    if scenario is None:
+        assert not {"practice", "contribute"}.intersection(button.key for button in app.button)
+        assert not app.get("link_button") and not app.get("bidi_component")
+        return
+    app.button(key="practice").click().run()
+    assert not app.exception and state.modes == labels["drill"]
+    assert state.scenario == scenario and state.language == language
+    session = state.work.training(language, scenario).drill
+    assert not session.history
+    assert session.opening == labels["practice_label"] + " " + labels["opening_" + scenario]
+    assert state.work.activity.calls == 2
+
+
+def test_unwritable_counters_block_live_calls_but_keep_samples(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("USAGE_DB", str(tmp_path))  # A directory cannot be a database file.
+    monkeypatch.setenv("SARVAM_API_KEY_LLM", "test-llm")
+    app = _app()
+    app.button(key="sample_shield").click().run()
+    assert not app.exception and app.warning
+    view = app.session_state.work.shield("English")
+    assert view.preview and view.limit == "storage" and view.shield
+    app.text_area(key="sms").set_value("A custom message").run()
+    app.button(key="analyze").click().run()
+    view = app.session_state.work.shield("English")
+    assert not app.exception and view.limit == "storage"
+    assert not view.preview and not view.shield and not view.can_contribute
+    assert app.session_state.work.activity.calls == 0
+
+
+def test_regional_dashboard_demo_is_separate() -> None:
+    app = _app()
+    app.session_state.trends = True
+    app.run()
+    assert app.info and not app.metric
+    app.toggle(key="demo_trends").set_value(True).run()
+    assert app.warning and app.metric[0].value == "336"
+    app.selectbox(key="filter_region").select("north").run()
+    assert app.metric[0].value == "63" and app.metric[1].value == "UPI collect request"
+    app.toggle(key="demo_trends").set_value(False).run()
+    assert app.info and not app.metric and not app.exception
+    assert not app.session_state.budget.counters.regional()
+
+
+def test_contribution_needs_opt_in_and_only_advice_is_shared(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def endpoint(_: object, request: httpx.Request) -> httpx.Response:
+        return await preview_transport("shield", "English").handle_async_request(request)
+
+    monkeypatch.setenv("SARVAM_API_KEY_LLM", "test-llm")
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", endpoint)
+    app = _app()
+    state = app.session_state
+    counters = state.budget.counters
+    for _ in range(2):
+        counters.record("south", "kyc_phishing")
+    app.text_area(key="sms").set_value("Sensitive material at private.example").run()
+    app.button(key="analyze").click().run()
+    assert app.button(key="contribute").disabled and not counters.regional()
+    message = parse_qs(urlsplit(app.get("link_button")[0].proto.url).query)["text"][0]
+    assert catalogue("English")["tip_kyc_phishing"] in message and "private.example" not in message
+    assert "private.example" not in app.get("bidi_component")[0].proto.json
+    app.selectbox(key="contribute_region").select("south").run()
+    assert not counters.regional()
+    app.button(key="contribute").click().run()
+    assert not app.exception and state.work.shield("English").contributed
+    assert counters.regional() == {("south", "kyc_phishing"): 3}
+    app.button(key="analyze").click().run()
+    assert not state.work.shield("English").can_contribute
+    assert "contribute" not in {b.key for b in app.button}
+    assert state.work.activity.calls == 2
+    budget = state.budget
+    app.sidebar.button[0].click().run()
+    assert state.budget is budget and budget.counters.spent() == 2
+
+
+def test_webp_upload_converted_before_document_api(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[httpx.Request] = []
+
+    async def endpoint(_: object, request: httpx.Request) -> httpx.Response:
+        await request.aread()
+        calls.append(request)
+        return httpx.Response(403, json={})
+
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", endpoint)
+    monkeypatch.setenv("SARVAM_API_KEY_DOC", "test-doc")
+    app = _app()
+    app.segmented_control(key="source").set_value("Image or PDF").run()
+    app.file_uploader(key="document").set_value(("bad.webp", b"bad", "image/webp")).run()
+    app.button(key="analyze").click().run()
+    assert not calls and app.error and not app.exception
+    stream = io.BytesIO()
+    Image.new("RGBA", (2, 2), (30, 20, 40, 0)).save(stream, format="WEBP")
+    app.file_uploader(key="document").set_value(
+        ("image.webp", stream.getvalue(), "image/webp")
+    ).run()
+    app.button(key="analyze").click().run()
+    assert not app.exception and len(calls) == 1 and calls[0].url.path == "/doc-ai/v1/job/parse"
+    assert b"image/png" in calls[0].content and b"\x89PNG" in calls[0].content
+    assert stream.getvalue() not in calls[0].content

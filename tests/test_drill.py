@@ -12,6 +12,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.config import Settings
+from app.i18n import catalogue
 from app.models.schemas import TranscriptionRequest
 from app.modules.drill import (
     MAX_TURNS,
@@ -32,12 +33,7 @@ from tests.fakes import MockSarvam, wav_bytes
 
 _CHECKS = ("otp", "pin", "upi_id", "aadhaar", "transfer", "refused", "verified", "ended_call")
 _LINES: dict[DrillLanguage, str] = {
-    "English": "The imaginary deadline is nearly here!",
-    "Hindi": "अभ्यास का समय खत्म होने वाला है।",
-    "Kannada": "ಅಭ್ಯಾಸದ ಸಮಯ ಮುಗಿಯುತ್ತಿದೆ.",
-    "Tamil": "பயிற்சி நேரம் முடியப் போகிறது.",
-    "Hinglish": "इस drill की deadline करीब है।",
-    "Kanglish": "ಈ drill ಗೆ ಸಮಯ ಕಡಿಮೆ ಇದೆ.",
+    lang: catalogue(lang)["sample_caller"] for lang in get_args(DrillLanguage)
 }
 
 
