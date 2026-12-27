@@ -11,7 +11,11 @@ from threading import Lock
 from typing import Literal, get_args
 from zoneinfo import ZoneInfo
 
+from pydantic import SecretStr
+from sqlcipher3 import dbapi2 as sqlcipher  # type: ignore[import-untyped]
+
 from app.config import Settings
+from app.core.security import Event, record
 from app.models.schemas import ScamCategory
 
 Region = Literal["north", "south", "east", "west", "central", "northeast"]
@@ -37,16 +41,35 @@ class LimitReached(Exception):
 class Counters:
     """Persist only daily totals and explicitly submitted regional counts."""
 
-    def __init__(self, path: Path, day: Callable[[], date] = today) -> None:
-        self.path = path.resolve()
+    def __init__(
+        self,
+        path: Path,
+        day: Callable[[], date] = today,
+        *,
+        key: SecretStr | None = None,
+        require_encryption: bool = False,
+    ) -> None:
+        self.path = path.absolute()
         self.day = day
+        self._key = key
+        self._require_encryption = require_encryption
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
         try:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            db = sqlite3.connect(self.path, timeout=3)
+            if self._require_encryption and self._key is None:
+                raise OSError("Encrypted storage is required")
+            self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            if not self.path.exists():
+                self.path.touch(mode=0o600, exist_ok=True)
+            driver = sqlcipher if self._key is not None else sqlite3
+            db = driver.connect(str(self.path), timeout=3)
             try:
+                if self._key is not None:
+                    # The native binding keeps the secret out of SQL and trace callbacks.
+                    db.set_key(self._key.get_secret_value().encode("utf-8"))
+                    if not db.execute("PRAGMA cipher_version").fetchone():
+                        raise OSError("SQLCipher unavailable")
                 with db:
                     db.execute(
                         "CREATE TABLE IF NOT EXISTS credits(day TEXT PRIMARY KEY, used INTEGER)"
@@ -58,8 +81,9 @@ class Counters:
                     yield db
             finally:
                 db.close()
-        except (OSError, sqlite3.Error):
+        except (OSError, sqlite3.Error, sqlcipher.Error):
             # A failed counter must not silently turn off the budget.
+            record(Event.STORAGE)
             raise LimitReached("storage") from None
 
     def charge(self, limit: int) -> None:
@@ -115,12 +139,21 @@ class SessionBudget:
     """Apply a rolling request window and a shared daily ceiling across reruns."""
 
     def __init__(self, settings: Settings, clock: Callable[[], float] = time.monotonic) -> None:
-        self.counters = Counters(settings.usage_db)
-        self.limit = settings.daily_credit_limit
-        self._rate = settings.requests_per_minute
         self._clock = clock
         self._recent: deque[float] = deque()
         self._lock = Lock()
+        self.configure(settings)
+
+    def configure(self, settings: Settings) -> None:
+        """Apply the host's current key and limits without resetting the rolling window."""
+        with self._lock:
+            self.counters = Counters(
+                settings.usage_db,
+                key=settings.usage_db_key,
+                require_encryption=settings.app_env in ("staging", "production"),
+            )
+            self.limit = settings.daily_credit_limit
+            self._rate = settings.requests_per_minute
 
     def authorize(self, *, billable: bool) -> None:
         """Reserve a request immediately before transport. Polls use only the rate limit."""

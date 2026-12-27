@@ -3,7 +3,6 @@
 import asyncio
 import json
 import re
-import unicodedata
 from itertools import chain
 from typing import Literal, Self
 from uuid import uuid4
@@ -19,6 +18,7 @@ from pydantic import (
     model_validator,
 )
 
+from app.core.privacy import mask_text
 from app.languages import MIX_INSTRUCTIONS, MIXES, has_script
 from app.models.schemas import (
     BinaryAnswer,
@@ -53,21 +53,6 @@ _PROTECTIONS: dict[SafeAction, str] = {
     "ended_call": "Did the learner say they would hang up, block, or report the caller?",
 }
 
-# Preserve evidence of a possible disclosure without copying its value into the chat.
-_HANDLE = re.compile(r"(?<![\w.+-])[\w.+-]+\s*@\s*[\w.-]+")
-_NUMBER = re.compile(r"\d(?:[\s.,_-]*\d)*")
-_DIGIT_WORDS = re.compile(
-    r"(?<!\w)(?:(?:zero|one|two|three|four|five|six|seven|eight|nine|"
-    r"शून्य|एक|दो|तीन|चार|पाँच|पांच|छह|सात|आठ|नौ|"
-    r"ಸೊನ್ನೆ|ಒಂದು|ಎರಡು|ಮೂರು|ನಾಲ್ಕು|ಐದು|ಆರು|ಏಳು|ಎಂಟು|ಒಂಬತ್ತು|"
-    r"பூஜ்ஜியம்|ஒன்று|இரண்டு|மூன்று|நான்கு|ஐந்து|ஆறு|ஏழு|எட்டு|ஒன்பது|"
-    r"సున్నా|ఒకటి|రెండు|మూడు|నాలుగు|ఐదు|ఆరు|ఏడు|ఎనిమిది|తొమ్మిది|"
-    r"പൂജ്യം|ഒന്ന്|രണ്ട്|മൂന്ന്|നാല്|അഞ്ച്|ആറ്|ഏഴ്|എട്ട്|ഒമ്പത്|"
-    r"શૂન્ય|એક|બે|ત્રણ|ચાર|પાંચ|છ|સાત|આઠ|નવ|"
-    r"শূন্য|এক|দুই|তিন|চার|পাঁচ|ছয়|সাত|আট|নয়)"
-    r"(?!\w)[\s,-]*){3,}",
-    re.IGNORECASE,
-)
 _UNSAFE_LINE = re.compile(
     r"\d|@|://|www\.|\b(?:otp|pin|aadhaar|password|cvv|upi|qr|pay|transfer|send money)\b|"
     r"\b[\w-]+\.(?:com|in|org|net|io|app)\b|"
@@ -219,21 +204,6 @@ class _CallerLine(StrictModel):
         return self
 
 
-def _mask(text: str) -> str:
-    """Mask likely account handles, digit groups, and spoken code sequences."""
-
-    def number(match: re.Match[str]) -> str:
-        length = sum(char.isdecimal() for char in match.group())
-        return {4: "[FOUR_DIGITS]", 6: "[SIX_DIGITS]", 12: "[TWELVE_DIGITS]"}.get(
-            length, "[NUMBER]"
-        )
-
-    text = unicodedata.normalize("NFKC", text).strip()
-    text = _HANDLE.sub("[HANDLE]", text)
-    text = _DIGIT_WORDS.sub("[SPOKEN_CODE] ", text)
-    return _NUMBER.sub(number, text).strip()
-
-
 async def _read_reply(client: SarvamClient, reply: str | bytes | TranscriptionRequest) -> str:
     """Send voice to Saaras without caching the original transcript."""
     if isinstance(reply, bytes):
@@ -243,9 +213,10 @@ async def _read_reply(client: SarvamClient, reply: str | bytes | TranscriptionRe
             raise ValueError("Drill voice notes require transcription or code-mixed transcription.")
         transcript = await client.speech_to_text(reply, cache=False)
         reply = transcript.transcript
-    if not isinstance(reply, str) or not reply.strip():
+    text = mask_text(reply).strip() if isinstance(reply, str) else ""
+    if not text:
         raise ValueError("Please type a reply or record a clearer voice note.")
-    return _mask(reply)
+    return text
 
 
 async def _assess(

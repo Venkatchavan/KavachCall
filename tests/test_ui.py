@@ -8,6 +8,7 @@ import sys
 import threading
 from base64 import b64encode
 from pathlib import Path
+from time import time
 from typing import get_args
 from urllib.parse import parse_qs, urlsplit
 
@@ -44,6 +45,13 @@ def _app() -> AppTest:
     app = AppTest.from_file(str(_UI), default_timeout=5).run()
     assert not app.exception
     return app
+
+
+def _approve(app: AppTest) -> None:
+    """A custom submission must first stop at a one-time review."""
+    assert not app.exception and "pending" in app.session_state
+    app.button(key="approve_" + app.session_state.pending.token).click().run()
+    assert not app.exception and "pending" not in app.session_state
 
 
 def test_cloud_entry_point_starts_in_an_isolated_interpreter() -> None:
@@ -123,15 +131,19 @@ def test_custom_content_never_receives_the_sample_verdict() -> None:
     assert "Enter a message" in app.error[0].value
     app.text_area(key="sms").set_value("My own message").run()
     app.button(key="analyze").click().run()
+    _approve(app)
     view = app.session_state.work.shield("English")
     assert not view.shield and not view.preview and "SARVAM_API_KEY_LLM" in view.error
     app.chat_input(key="learner").set_value("I refuse").run()
+    _approve(app)
     assert not app.exception
     assert app.session_state.work.training("English", "upi_collect").drill.turn_count == 0
     app.chat_input(key="sender").set_value("From test@bank").run()
+    _approve(app)
     first = app.session_state.work.counter("English", "confused_uncle")
     assert first.agent.intel.upi_ids == ["test@bank"]
     app.chat_input(key="sender").set_value("Also other@pay").run()
+    _approve(app)
     assert first.agent.intel.upi_ids == ["test@bank", "other@pay"]
     assert len(first.agent.history) == 2 and not app.exception
 
@@ -250,6 +262,9 @@ def test_upload_controls_and_return_to_sample(
     app.file_uploader(key=key).set_value(file).run()
     assert not calls
     app.button(key="analyze").click().run()
+    assert not calls and not app.exception
+    assert ("45 days" if key == "document" else "unmasked recording") in app.warning[0].value
+    _approve(app)
     assert not app.exception and "authentication failed" in app.error[0].value
     assert len(calls) == 1 and calls[0].url.path == expected_route
     assert file[1] in calls[0].content and file[2].encode() in calls[0].content
@@ -311,6 +326,7 @@ def test_senior_playback_only_once_on_the_active_tab(monkeypatch: pytest.MonkeyP
     assert not app.get("audio")
     mode = "drill"
     app.chat_input(key="learner").set_value("I'll check").run()
+    _approve(app)
     assert not app.exception
     assert [player.proto.autoplay for player in app.get("audio")] == [True]
     app.run()
@@ -332,6 +348,7 @@ def test_loading_sample_clears_custom_result_in_other_languages(
     original = "A different message to check"
     app.text_area(key="sms").set_value(original).run()
     app.button(key="analyze").click().run()
+    _approve(app)
     assert state.work.shield("English").can_contribute
     app.toggle(key="senior").set_value(True).run()
     assert state.source == "Message" and app.text_area(key="sms").value == original
@@ -344,6 +361,7 @@ def test_loading_sample_clears_custom_result_in_other_languages(
     assert state.work.shield(language).shield is None
     assert not state.work.shield(language).can_contribute
     app.button(key="analyze").click().run()
+    _approve(app)
     assert state.work.shield(language).shield is not None
     assert not state.work.shield(language).can_contribute
 
@@ -375,6 +393,7 @@ def test_practice_uses_only_the_category_and_current_language(
     app.selectbox(key="language").select(language).run()
     app.text_area(key="sms").set_value("Private custom message").run()
     app.button(key="analyze").click().run()
+    _approve(app)
     assert not app.exception and not app.error
     state = app.session_state
     assert state.work.shield(language).shield.category == category
@@ -403,6 +422,7 @@ def test_unwritable_counters_block_live_calls_but_keep_samples(
     assert view.preview and view.limit == "storage" and view.shield
     app.text_area(key="sms").set_value("A custom message").run()
     app.button(key="analyze").click().run()
+    _approve(app)
     view = app.session_state.work.shield("English")
     assert not app.exception and view.limit == "storage"
     assert not view.preview and not view.shield and not view.can_contribute
@@ -438,6 +458,7 @@ def test_contribution_needs_opt_in_and_only_advice_is_shared(
         counters.record("south", "kyc_phishing")
     app.text_area(key="sms").set_value("Sensitive material at private.example").run()
     app.button(key="analyze").click().run()
+    _approve(app)
     assert app.button(key="contribute").disabled and not counters.regional()
     message = parse_qs(urlsplit(app.get("link_button")[0].proto.url).query)["text"][0]
     assert catalogue("English")["tip_kyc_phishing"] in message and "private.example" not in message
@@ -448,6 +469,7 @@ def test_contribution_needs_opt_in_and_only_advice_is_shared(
     assert not app.exception and state.work.shield("English").contributed
     assert counters.regional() == {("south", "kyc_phishing"): 3}
     app.button(key="analyze").click().run()
+    _approve(app)
     assert not state.work.shield("English").can_contribute
     assert "contribute" not in {b.key for b in app.button}
     assert state.work.activity.calls == 2
@@ -477,6 +499,133 @@ def test_webp_upload_converted_before_document_api(monkeypatch: pytest.MonkeyPat
         ("image.webp", stream.getvalue(), "image/webp")
     ).run()
     app.button(key="analyze").click().run()
+    _approve(app)
     assert not app.exception and len(calls) == 1 and calls[0].url.path == "/doc-ai/v1/job/parse"
     assert b"image/png" in calls[0].content and b"\x89PNG" in calls[0].content
     assert stream.getvalue() not in calls[0].content
+
+
+def _emergency(app: AppTest) -> str:
+    panels = [item.value for item in app.html if '<section class="urgent-help"' in item.value]
+    assert len(panels) == 1
+    panel = panels[0]
+    assert 'href="tel:1930"' in panel
+    assert 'href="https://cybercrime.gov.in/"' in panel
+    assert 'href="https://sancharsaathi.gov.in/sfc/"' in panel
+    assert panel.count('rel="noopener noreferrer"') == 2
+    assert panel.count("href=") == 3
+    return panel
+
+
+def test_emergency_actions_are_local_and_translated(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DAILY_CREDIT_LIMIT", "0")
+    app = _app()
+    for lang in LANGUAGES:
+        app.selectbox(key="language").select(lang).run()
+        panel = _emergency(app)
+        labels = catalogue(lang)
+        assert all(labels[key] in panel for key in ("bank_help", "call_now", "chakshu"))
+        assert not app.exception
+    assert app.session_state.work.activity.calls == 0
+    assert not Settings().usage_db.exists()
+
+
+def test_emergency_survives_invalid_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("USAGE_DB_KEY", "bad")
+    app = _app()
+    assert app.error and "Call 1930" in _emergency(app)
+    assert "bad" not in app.error[0].value
+
+
+def test_shield_review_can_be_cancelled_replaced_or_cleared(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("SARVAM_API_KEY_LLM", "mock-test")
+    requests: list[httpx.Request] = []
+
+    async def endpoint(_: object, request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return await preview_transport("shield", "English").handle_async_request(request)
+
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", endpoint)
+    app = _app()
+    state = app.session_state
+    work = state.work
+    app.text_area(key="sms").set_value("OTP 123456").run()
+    app.button(key="analyze").click().run()
+    assert app.code[0].value == "OTP [SIX_DIGITS]"
+    first_token = state.pending.token
+    app.button(key="cancel_review").click().run()
+    assert not app.exception and "pending" not in state
+    app.button(key="analyze").click().run()
+    assert state.pending.token != first_token
+    app.text_area(key="sms").set_value("PIN 4321").run()
+    assert "pending" not in state and not requests
+    app.button(key="analyze").click().run()
+    app.selectbox(key="language").select("Telugu").run()
+    assert "pending" not in state and not requests
+    app.selectbox(key="language").select("English").run()
+    app.button(key="analyze").click().run()
+    assert not requests and not work.budget.counters.spent()
+    _approve(app)
+    assert len(requests) == 2
+    assert json.loads(requests[0].content)["state"] == "PIN [FOUR_DIGITS]"
+    assert "4321" not in str([r.content for r in requests])
+    assert work.shield("English").shield and work.cache and work.cache.lookups
+    app.button(key="analyze").click().run()
+    assert "pending" in state
+    app.sidebar.button[0].click().run()
+    assert not app.exception and "pending" not in state
+    assert not work.views and not work.cache.lookups and not work.activity.calls
+    assert not app.text_area(key="sms").value and len(requests) == 2
+
+
+@pytest.mark.parametrize(
+    ("composer", "context", "option"),
+    [("learner", "scenario", "job_scam"), ("sender", "persona", "tech_novice_auntie")],
+)
+def test_chat_context_change_discards_consent(
+    monkeypatch: pytest.MonkeyPatch,
+    composer: str,
+    context: str,
+    option: str,
+) -> None:
+    monkeypatch.setenv("SARVAM_API_KEY_LLM", "fake-key")
+    app = _app()
+    app.chat_input(key=composer).set_value("My OTP is 876543").run()
+    assert "876543" not in app.code[0].value
+    assert "pending" in app.session_state
+    app.selectbox(key=context).select(option).run()
+    assert not app.exception and "pending" not in app.session_state
+    assert not app.session_state.work.activity.calls and not Settings().usage_db.exists()
+
+
+def test_operator_panel_rechecks_identity_without_exposing_shared_metrics(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    assert not _app().sidebar.get("progress")
+    issuer = "https://sso.example/tenant"
+    subject = "synthetic-operator"
+    monkeypatch.setenv("ADMIN_ISSUER", issuer)
+    monkeypatch.setenv("ADMIN_SUBJECT", subject)
+    app = _app()
+    app.session_state.operations = True
+    app.user = {
+        "is_logged_in": True,
+        "iss": issuer,
+        "sub": subject,
+        "exp": int(time()) + 3600,
+        "auth_time": int(time()),
+        "amr": ["pwd"],
+    }
+    app.run()
+    assert not app.exception and app.sidebar.warning
+    assert not app.sidebar.json and not app.sidebar.get("progress")
+    app.user["amr"] = ["pwd", "mfa"]
+    app.run()
+    assert not app.exception and app.sidebar.get("progress")
+    assert "access_granted" in app.sidebar.json[0].value
+    assert subject not in app.sidebar.json[0].value
+    app.user["sub"] = "someone-else"
+    app.run()
+    assert not app.exception and not app.sidebar.json and not app.sidebar.get("progress")

@@ -17,11 +17,10 @@
 [data-testid="stSidebar"] hr {margin: .45rem 0;}
 [data-testid="stCaptionContainer"] {opacity: 1;}
 [data-testid="stCaptionContainer"] p, .quiet {color: var(--muted); line-height: 1.5;}
-.masthead, .brand, .request, .score, .counters, .telemetry h3 {
+.brand, .request, .score, .counters, .telemetry h3 {
   display: flex; align-items: center; justify-content: space-between;
 }
-.masthead {margin: 0 0 .6rem;}
-.masthead h1, h2.preferences, .telemetry h3, .score h3, .empty-result h3 {margin: 0;}
+.brand h1, h2.preferences, .telemetry h3, .score h3, .empty-result h3 {margin: 0;}
 .mark {
   width: 40px; height: 44px; position: relative; background: var(--forest);
   clip-path: polygon(50% 0, 97% 17%, 95% 52%, 88% 68%, 73% 84%, 50% 99%, 27% 84%, 12% 68%, 5% 52%, 3% 17%);
@@ -33,11 +32,23 @@
 .brand {gap: .6rem;}
 .brand h1 {font-size: 1.7rem; letter-spacing: -.065rem; font-weight: 750; padding: 0;}
 .brand span {color: var(--forest);}
-.masthead a, .masthead a:visited {
-  color: var(--forest); font-size: .9rem; font-weight: 550; text-decoration: none;
-  border-radius: 2rem; padding: .55rem .95rem; background: var(--mint);
+.urgent-help {
+  display: grid; grid-template-columns: 1.6fr 1fr; align-items: center;
+  border: 1px solid var(--rule); border-radius: 1rem; background: white;
+  font-size: .94rem; line-height: 1.5; overflow-wrap: anywhere;
 }
-.masthead a:hover {background: #d4eee3;}
+.urgent-help > div {padding: .85rem 1rem;}
+.urgent-help .loss {display: flex; align-items: center; gap: 1rem;}
+.urgent-help strong {color: var(--ink); font-weight: 660;}
+.urgent-help a {display: block; width: fit-content; color: var(--forest); font-weight: 600;}
+.urgent-help .hotline {
+  flex: none; padding: .7rem 1rem; border-radius: .75rem; color: white;
+  background: #aa352e; text-decoration: none; font-weight: 700; font-size: 1.08em;
+}
+.urgent-help a:focus-visible {outline: 3px solid var(--ink); outline-offset: 3px;}
+.urgent-help .hotline:hover {background: #87251f;}
+.urgent-help .suspicious {border-left: 1px solid var(--rule);}
+[data-testid="stMain"]:has(.senior-mode) .urgent-help {font-size: 1.15rem;}
 [data-testid="stTabs"] [role="tablist"] {
   gap: .25rem; padding: .3rem; border: 1px solid var(--rule);
   border-radius: 1rem; background: #eaf0ee; height: auto;
@@ -119,8 +130,7 @@
 .indicator {border-top: 1px solid var(--rule); padding: .65rem 0 0;}
 
 /* Keep the original three modes. Sharing and regional counts stay inside Shield. */
-.st-key-masthead {align-items: center; margin-bottom: .6rem;}
-.st-key-masthead .masthead {margin: 0; white-space: nowrap;}
+.st-key-masthead {align-items: center;}
 .st-key-masthead .brand {white-space: nowrap;}
 .st-key-masthead [data-testid="stCheckbox"] {width: fit-content;}
 [role="tabpanel"] [data-testid="stExpander"] details {border-radius: .9rem; background: #fff;}
@@ -155,7 +165,10 @@
   .mark {width: 29px; height: 32px;}
   .empty-result {min-height: 230px;}
   .st-key-masthead {flex-wrap:wrap; row-gap:.75rem;}
-  .st-key-masthead .masthead a {font-size: .8rem; padding:.45rem .65rem;}
+  .urgent-help {grid-template-columns: 1fr;}
+  .urgent-help .suspicious {border-left: none; border-top: 1px solid var(--rule);}
+  .urgent-help .loss {gap: .75rem; flex-wrap: wrap;}
+  .urgent-help a {padding-block: .35rem;}
   [data-testid="stTabs"] [role="tab"] {
     min-height: 3.8rem; min-width: 0; flex: 1 1 0; padding: .3rem .2rem; text-align: center;
   }

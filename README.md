@@ -12,9 +12,17 @@ A parent receives a voice note claiming that their bank account will be frozen i
 Kavach helps people spot the pressure, practise a refusal and keep a record of
 what happened. They can do all three without contacting the sender.
 
-> If you have lost money to cyber fraud in India, call **1930** or report it
-> immediately through the [National Cyber Crime Reporting Portal](https://cybercrime.gov.in/).[^1]
-> Kavach does not file complaints.
+> **Lost money in India?** Call **1930** immediately, contact your bank through its
+> official helpline and report the incident at [cybercrime.gov.in](https://cybercrime.gov.in/).
+> [Government guidance on financial cyber fraud](https://www.pib.gov.in/PressReleasePage.aspx?PRID=2301973&lang=2&reg=48).[^1]
+>
+> **Suspicious call, SMS or WhatsApp message without a loss?** You can report the
+> communication on [Chakshu](https://sancharsaathi.gov.in/sfc/).
+> [DoT explains when to use Chakshu](https://www.pib.gov.in/PressReleaseIframePage.aspx?PRID=2319087&lang=2&reg=48).
+
+The emergency panel stays above all three tools. The links work without sign-in,
+a file, API credits or an AI verdict. You choose whether to call or file a report.
+Kavach sends no case details through these links.
 
 ## 🎯 Try the three modes
 
@@ -23,6 +31,8 @@ Open the app and click **Try Sample** in Shield. Read the warning, then choose
 category and your language carry over. Your message stays out of the drill.
 
 Each tab has a fictional sample you can try without uploading a file or recording your voice.
+For your own input, review the masked text or the file disclosure, then choose
+**Allow once** or **Cancel**. Each new message or attachment needs a new decision.
 
 | Tab | Sample | What to look for |
 | --- | --- | --- |
@@ -134,23 +144,81 @@ USAGE_DB=data/kavach.sqlite3
 2. Open **Advanced settings → Secrets** during deployment. For an existing app,
    use **Manage app → ⋮ → Settings → Secrets**. Keep the keys at the top level
    of the TOML file so the app can read them as environment variables.[^9]
-3. Replace the empty strings below in the Secrets editor and save the changes.
-   Anyone who can use a public deployment can consume its API credits.
+3. Replace the empty strings in the Secrets editor. For a new public installation,
+   generate a separate storage secret in your password manager and keep a recovery
+   copy outside the app. Existing installations should follow the migration steps
+   below before changing the database path. Public checks can consume API credits.
 
 ```toml
+APP_ENV = "production"
 SARVAM_API_KEY_LLM = ""
 SARVAM_API_KEY_VOICE = ""
 SARVAM_API_KEY_DOC = ""
+USAGE_DB_KEY = ""
+USAGE_DB = "data/kavach-protected.sqlite3"
 MOCK_TTS = true
 ENABLE_CACHE = true
 REQUESTS_PER_MINUTE = 30
 DAILY_CREDIT_LIMIT = 500
 ```
 
+### Protect credentials and counters
+
+- Keep separate credentials for each service group and environment. A deployment can
+  supply the keys through Streamlit Secrets or a read-only secret manager mount.
+  Set `KAVACH_SECRETS_DIR` to an absolute directory containing files named
+  `SARVAM_API_KEY_LLM`, `SARVAM_API_KEY_VOICE`, `SARVAM_API_KEY_DOC` and `USAGE_DB_KEY`.
+  When configured, this directory is the only source for these four values. Missing
+  files disable the corresponding key. Restart after changing deployment settings.
+- For exposed API keys, provision replacements, update the secret store, verify the
+  replacement, revoke the old keys and check provider usage.
+  [OWASP secrets management](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html)
+- Set `USAGE_DB_KEY` to an independent, randomly generated value of at least 32
+  characters. [SQLCipher](https://www.zetetic.net/sqlcipher/sqlcipher-api/) encrypts
+  the counter database with this key. Keep it stable across restarts. A wrong key
+  blocks storage access. In `staging` and `production`, a missing key also blocks
+  live API calls and contributions. Emergency links and local samples remain available.
+  Development and test environments allow plain SQLite with no key.
+
+**Migrate an existing plaintext database** while the app is stopped. Back it up,
+keep `USAGE_DB` pointing at the original, and supply the new `USAGE_DB_KEY` through
+the environment or secret mount. Choose an unused file in a private directory.
+
+```sh
+.venv/bin/python -m app.encrypt_usage data/kavach-protected.sqlite3
+```
+
+The [migration](app/encrypt_usage.py) reads the source in read-only mode, refuses
+to overwrite a destination and verifies the encrypted copy. Change `USAGE_DB` to
+the new file and restart. Verify the counters before retiring the unencrypted
+original and backups under your retention policy. On a temporary host without
+filesystem access, plan a fresh encrypted store and a reset of the old counts.
+
+### Optional operator access
+
+Public checks need no account. The read-only operator panel is off by default.
+It shows the host's daily budget and aggregate counts of access decisions, rejected
+service keys, rate limits, storage errors and configuration errors. These events
+use fixed log labels, without messages, evidence, IP addresses or identity claims.
+Event counts reset when the process restarts.
+
+1. Configure a single [Streamlit OpenID Connect provider](https://docs.streamlit.io/develop/concepts/connections/authentication)
+   in the deployment's `[auth]` secrets. Register the HTTPS callback at
+   `/oauth2callback`, require MFA at that provider and use a strong, separate
+   cookie secret.
+2. Before the `[auth]` section, set top-level `ADMIN_ISSUER` and `ADMIN_SUBJECT`
+   to the exact trusted HTTPS issuer and the operator's stable subject ID.
+3. Open **Operator access** in the sidebar. [The access check](app/core/security.py)
+   reads only Streamlit's verified identity claims. It requires matching `iss`
+   and `sub`, a future `exp`, `auth_time` within 15 minutes and an `amr` array
+   containing [`mfa`](https://www.rfc-editor.org/rfc/rfc8176.html). Providers
+   omitting those claims cannot unlock metrics. Sign out and reauthenticate for
+   fresh proof. Operators cannot retrieve user submissions through the panel.
+
 ### Control public usage
 
 The [request limits](app/core/usage.py) apply before each live HTTP attempt.
-The sidebar shows how much of today's shared allowance has been used.
+The public sidebar shows only the current session's requests and cache activity.
 
 | Setting | Default | What it controls |
 | --- | --- | --- |
@@ -172,13 +240,14 @@ counts, and separate replicas each have their own allowance.
 
 ### Verify live analysis
 
-In a fresh session, paste this fictional message into Shield and click **Analyze**.
+In a fresh session, paste this fictional message into Shield, click **Analyze**,
+check the masked preview and select **Allow once**.
 
 > Your bank KYC expires today. Your account will be frozen in 30 minutes.
 > Verify your details at `https://kyc-check.example/update`
 
 With **Mock TTS** on, look for live entries for `sarvam-prism` and `sarvam-105b`.
-Click **Analyze** again without changing the text, language or voice setting.
+Repeat **Analyze** and **Allow once** without changing the text, language or voice setting.
 With caching enabled, look for **Cached** under **Shield result**. The API call
 count should stay the same.
 
@@ -194,9 +263,11 @@ flowchart TB
     accTitle: Kavach AI request flow
     accDescr: Shield analyses one item and can open a matching Drill without copying the message. Drill scores practice responses. Honeypot extracts evidence from a chat.
 
-    session["Streamlit session<br/>Choose a language"] --> shield["Shield<br/>Text, file or voice"]
-    session --> drill["Drill<br/>Text or voice reply"]
-    session --> honeypot["Honeypot<br/>Incoming chat message"]
+    session["Streamlit session<br/>Choose a language"] --> help["Emergency links<br/>1930, NCRP, Chakshu"]
+    session --> review["Review masked text or media notice<br/>Allow once or cancel"]
+    review --> shield["Shield<br/>Text, file or voice"]
+    review --> drill["Drill<br/>Text or voice reply"]
+    review --> honeypot["Honeypot<br/>Incoming chat message"]
 
     shield --> analyse["Prism and 105B<br/>Assess and explain"]
     drill --> practise["Prism then 105B<br/>Assess and reply"]
@@ -277,11 +348,24 @@ API also accepts an original `received_at` timestamp.
 
 ## 🔒 Privacy and telemetry
 
-Remove personal details before submitting anything. Live requests can send text,
-recordings and documents to Sarvam. Automatic masking can miss sensitive details.
-**Clear session** removes the app's conversations, uploads, results, cache and
-metrics for that session. It preserves request limits and cannot undo voluntary
-contributions. Keep any reports you have downloaded private.
+Remove personal details before typing or selecting a file. Streamlit runs on the
+Kavach host. Masking happens there, after the browser sends the input to Kavach.
+The review step controls onward transfer to Sarvam. Cancelling makes no service
+request. Changing the input, tool, language, scenario or persona cancels the review.
+**Allow once** covers one analysis, including any retries and enabled voice output.
+
+| Input | What happens after approval |
+| --- | --- |
+| Shield or Drill text | The [masker](app/core/privacy.py) replaces likely digit groups, spoken codes, payment handles, links, and common PAN and IFSC patterns before model analysis. The preview shows the text. |
+| Screenshot or PDF | Document AI receives the file without content masking. Sarvam's [default retention](https://docs.sarvam.ai/doc-ai/resources/data-retention) is 45 days for uploads and results. Verify the actual contract before handling sensitive files. |
+| Recording or voice note | Saaras receives the unmasked audio for transcription. The app masks extracted speech and document text before language-model analysis and skips the raw extraction cache. |
+| Honeypot message | The extractor receives masked text with numbered references. Original sender indicators can appear in your session and report. The draft selector receives approved phrase choices and context about the conversation. |
+
+Masking can miss details such as names and addresses, or remove information useful
+for detection. For sensitive media, type an anonymised summary instead. Keep any
+downloaded reports private. **Clear session** discards pending submissions, uploads,
+histories, results, cache and metrics from this app session. It cannot remove provider
+copies, downloads or voluntary counts. It preserves usage limits.
 
 - **API calls** counts network attempts, including retries. The client retries
   HTTP 429 and 5xx responses up to three attempts in total. The sidebar lists the
@@ -306,12 +390,15 @@ Run pytest directly with `.venv/bin/python -m pytest -q`. To check just the
 Streamlit interface, use `.venv/bin/python -m pytest -q tests/test_ui.py`.
 The suite checks Cloud startup in an isolated interpreter, all 15 language
 choices, file conversion, voice routing, card contents, regional privacy and
-concurrent requests against the same daily limit.
+concurrent requests against the same daily limit. Security tests cover encrypted
+database migration, missing secrets, denied operator access and stale MFA. Privacy
+tests inspect mocked outgoing requests and verify cancellation in the UI.
 
 <details>
 <summary>Call the modules from Python</summary>
 
-This example uses live language-model credits. Pass a `SessionBudget` to the
+This example uses live language-model credits. Direct Python callers must obtain
+their own consent before running a check. Pass a `SessionBudget` to the
 Python client to apply the app's limits. Keep the same budget across clients
 for one session. Pass a client to each Honeypot turn so conversation state can
 outlive a single event loop.

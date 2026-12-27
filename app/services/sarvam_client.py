@@ -19,8 +19,9 @@ from tenacity import AsyncRetrying, retry_if_exception, stop_after_attempt, wait
 
 from app.config import Settings
 from app.core.cache import ContentCache, content_hash
+from app.core.security import Event, record
 from app.core.telemetry import measure
-from app.core.usage import SessionBudget
+from app.core.usage import LimitReached, SessionBudget
 from app.models.schemas import (
     ChatRequest,
     ChatResult,
@@ -269,7 +270,13 @@ class SarvamClient:
             try:
                 response: httpx.Response = await retry(send)
                 result = schema.model_validate_json(response.content)
+            except LimitReached as exc:
+                if exc.reason != "storage":
+                    record(Event.LIMIT)
+                raise
             except httpx.HTTPStatusError as exc:
+                if exc.response.status_code in (401, 403):
+                    record(Event.KEY_REJECTED)
                 raise _http_error(product, exc.response.status_code) from None
             except httpx.RequestError:
                 raise SarvamError(
@@ -471,11 +478,14 @@ class SarvamClient:
 
         return await self._cached(_TTS, request, SpeechResult, create)
 
-    async def parse_document(self, request: DocumentRequest) -> DocumentResult:
+    async def parse_document(
+        self, request: DocumentRequest, *, cache: bool = True
+    ) -> DocumentResult:
         """Submit one file, wait for a terminal status, and return ordered OCR text.
 
         Args:
             request: A PDF or image and an optional document language.
+            cache: Disable when OCR text may include private information.
 
         Returns:
             A result explicitly marked completed or partially completed.
@@ -518,4 +528,6 @@ class SarvamClient:
                 job_id=job_id, status=reply.status, pages=[page.to_page() for page in pages]
             )
 
+        if not cache:
+            return await create()
         return await self._cached(_PARSE, request, DocumentResult, create)

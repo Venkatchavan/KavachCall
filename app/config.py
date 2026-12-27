@@ -1,9 +1,21 @@
 """Environment-backed configuration with no import-time side effects."""
 
 from pathlib import Path
+from typing import Literal, Self
+from urllib.parse import urlsplit
 
-from pydantic import NonNegativeInt, PositiveFloat, PositiveInt, SecretStr, field_validator
+from pydantic import (
+    Field,
+    NonNegativeInt,
+    PositiveFloat,
+    PositiveInt,
+    SecretStr,
+    field_validator,
+    model_validator,
+)
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_KEYS = ("sarvam_api_key_llm", "sarvam_api_key_voice", "sarvam_api_key_doc", "usage_db_key")
 
 
 class Settings(BaseSettings):
@@ -22,10 +34,14 @@ class Settings(BaseSettings):
         hide_input_in_errors=True,
     )
 
-    app_env: str = "development"
-    sarvam_api_key_llm: SecretStr | None = None
-    sarvam_api_key_voice: SecretStr | None = None
-    sarvam_api_key_doc: SecretStr | None = None
+    app_env: Literal["development", "test", "staging", "production"] = "development"
+    kavach_secrets_dir: Path | None = None
+    sarvam_api_key_llm: SecretStr | None = Field(default=None, repr=False, exclude=True)
+    sarvam_api_key_voice: SecretStr | None = Field(default=None, repr=False, exclude=True)
+    sarvam_api_key_doc: SecretStr | None = Field(default=None, repr=False, exclude=True)
+    usage_db_key: SecretStr | None = Field(default=None, repr=False, exclude=True)
+    admin_issuer: str | None = None
+    admin_subject: str | None = Field(default=None, repr=False, exclude=True)
     mock_tts: bool = True
     enable_cache: bool = True
     cache_ttl_seconds: PositiveInt = 300
@@ -35,6 +51,51 @@ class Settings(BaseSettings):
     requests_per_minute: PositiveInt = 30
     daily_credit_limit: NonNegativeInt = 500
     usage_db: Path = Path("data/kavach.sqlite3")
+
+    @model_validator(mode="before")
+    @classmethod
+    def mounted_keys(cls, values: dict[str, object]) -> dict[str, object]:
+        """An explicit vault mount is authoritative, including when a key is withdrawn."""
+        folder = values.get("kavach_secrets_dir")
+        if not isinstance(folder, (str, Path)):
+            return values
+        root = Path(folder)
+        if not root.is_absolute() or not root.is_dir():
+            raise ValueError("Expected an absolute secrets directory")
+        resolved = dict(values)
+        for name in _KEYS:
+            try:
+                resolved[name] = (root / name.upper()).read_text(encoding="utf-8").strip() or None
+            except FileNotFoundError:
+                resolved[name] = None
+            except (OSError, UnicodeError):
+                raise ValueError("Unable to read a mounted credential") from None
+        return resolved
+
+    @model_validator(mode="after")
+    def check_security(self) -> Self:
+        """Reject ambiguous access rules and accidental reuse of a service key."""
+        if self.usage_db_key is not None:
+            secret = self.usage_db_key.get_secret_value()
+            if len(secret.strip()) < 32 or self.usage_db_key in (
+                self.sarvam_api_key_llm,
+                self.sarvam_api_key_voice,
+                self.sarvam_api_key_doc,
+            ):
+                raise ValueError("Use an independent database key of at least 32 characters")
+        if self.admin_issuer is not None or self.admin_subject is not None:
+            issuer = urlsplit(self.admin_issuer or "")
+            if not (
+                issuer.scheme == "https"
+                and issuer.hostname
+                and not issuer.username
+                and not issuer.query
+                and not issuer.fragment
+                and self.admin_subject
+                and self.admin_subject.strip()
+            ):
+                raise ValueError("Set both the exact HTTPS issuer and operator subject")
+        return self
 
     @field_validator("sarvam_api_key_llm", "sarvam_api_key_voice", "sarvam_api_key_doc")
     @classmethod

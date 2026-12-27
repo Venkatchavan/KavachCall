@@ -27,7 +27,7 @@
   "clip": "30 सेकंड तक का voice note",
   "analyze": "जाँचें",
   "sample": "Sample देखें",
-  "privacy": "Personal details हटाएँ। Live input Sarvam को भेजा जाता है।",
+  "privacy": "Personal details हटाएँ। Sarvam को भेजने से पहले text देख सकते हैं।",
   "ready": "जाँच के लिए तैयार",
   "try": "Sample से नकली bank मैसेज जाँचें।",
   "probability": "Scam की संभावना",
@@ -190,5 +190,17 @@
   "tech_novice_auntie_delay_2": "Payment screen ढूँढते हुए मैं कहीं और पहुँच गई।",
   "tech_novice_auntie_follow_0": "थोड़ा wait करोगे?",
   "tech_novice_auntie_follow_1": "मैं किस screen पर थी?",
-  "tech_novice_auntie_follow_2": "थोड़ा slow चलें?"
+  "tech_novice_auntie_follow_2": "थोड़ा slow चलें?",
+  "call_now": "1930 पर Call करें",
+  "money_lost": "पैसे चले गए?",
+  "bank_help": "अभी call करें और अपने bank की official helpline से संपर्क करें।",
+  "suspect_only": "पैसे नहीं गए पर suspicious call, SMS या WhatsApp message मिला?",
+  "chakshu": "Chakshu पर report करें",
+  "upload_privacy": "Select करते ही file Kavach तक पहुँचती है। Privacy के लिए summary लिखें।",
+  "review_send": "Analysis के लिए Sarvam को भेजा जाने वाला text जाँचें। कुछ personal details रह सकती हैं।",
+  "doc_notice": "बिना details छिपाए file Sarvam Document AI को जाएगी। Default में file और results 45 दिन रखे जाते हैं।",
+  "voice_notice": "Transcription के लिए पूरी recording Sarvam को जाएगी। Personal details वाली audio न भेजें।",
+  "clear_notice": "Session clear करने से Sarvam के पास मौजूद data नहीं मिटता।",
+  "send_once": "एक बार allow करें",
+  "cancel": "Cancel करें"
 }

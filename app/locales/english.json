@@ -27,7 +27,7 @@
   "clip": "Voice note up to 30 seconds",
   "analyze": "Analyze",
   "sample": "Try Sample",
-  "privacy": "Remove personal details first. Live inputs are sent to Sarvam.",
+  "privacy": "Remove personal details. You can review the text before it goes to Sarvam.",
   "ready": "Ready to check",
   "try": "Choose Try Sample to check a fictional bank message.",
   "probability": "Scam probability",
@@ -190,5 +190,17 @@
   "tech_novice_auntie_delay_2": "I was looking for the payment screen and lost my place.",
   "tech_novice_auntie_follow_0": "Could you wait a moment?",
   "tech_novice_auntie_follow_1": "Which screen was I on?",
-  "tech_novice_auntie_follow_2": "Can we go a little slower?"
+  "tech_novice_auntie_follow_2": "Can we go a little slower?",
+  "call_now": "Call 1930",
+  "money_lost": "Lost money?",
+  "bank_help": "Call now and contact your bank using its official helpline.",
+  "suspect_only": "Suspicious call, SMS or WhatsApp without a loss?",
+  "chakshu": "Report on Chakshu",
+  "upload_privacy": "Files reach Kavach when selected. For more privacy, type a summary instead.",
+  "review_send": "Check the text Sarvam will receive for analysis. Masking can miss personal details.",
+  "doc_notice": "Sarvam Document AI will receive the file without masking. By default, it keeps uploads and results for 45 days.",
+  "voice_notice": "Sarvam will receive the unmasked recording for transcription. Only use audio without private details.",
+  "clear_notice": "Clearing this session does not delete data held by Sarvam.",
+  "send_once": "Allow once",
+  "cancel": "Cancel"
 }

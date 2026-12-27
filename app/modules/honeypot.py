@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 
 from pydantic import AwareDatetime, ConfigDict, Field
 
+from app.core.privacy import mask_text
 from app.models.schemas import ChatMessage, ChatRequest, HoneypotIntel, StrictModel, Text
 from app.prompts.personas import PERSONAS, HoneypotLanguage, PersonaId
 from app.services.sarvam_client import SarvamClient, SarvamError
@@ -197,14 +198,23 @@ def _scan(message: str) -> _Scan:
             return "[EMAIL]"
         if match.lastgroup == "literal":
             # A sender cannot supply their own number references.
-            return "(" + value[1:-1] + ")"
+            return "(" + mask_text(value[1:-1]) + ")"
         number = _number(value, message[max(0, match.start() - 64) : match.start()])
         if number is None:
             return "[REFERENCE]"
         scan.numbers.append(number)
         return f"[N{len(scan.numbers)}]"
 
-    scan.masked = _TOKEN.sub(replace, message)
+    # Redact the remaining prose too, including unlabeled codes. Apply this only
+    # to the gaps so that locally assigned [N1] references keep their indices.
+    parts: list[str] = []
+    end = 0
+    for match in _TOKEN.finditer(message):
+        parts.append(mask_text(message[end : match.start()]))
+        parts.append(replace(match))
+        end = match.end()
+    parts.append(mask_text(message[end:]))
+    scan.masked = "".join(parts)
     return scan
 
 
@@ -300,6 +310,11 @@ def _clean(message: str) -> str:
     message = re.sub(r"[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]", "", message)
     message = re.sub(r"[\u0085\u2028\u2029]", "\n", message)
     return _SECRET.sub(r"\1\2[REDACTED]", message)
+
+
+def review_message(message: str) -> str:
+    """Return the exact extractor input, without saving or sending the report evidence."""
+    return _scan(_clean(message)).masked
 
 
 class Honeypot:

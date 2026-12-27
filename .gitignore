@@ -5,6 +5,10 @@
 .streamlit/secrets.toml
 *.pem
 *.key
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
 
 # Python environments, build products and tooling
 .venv/

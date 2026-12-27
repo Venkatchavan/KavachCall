@@ -5,11 +5,13 @@ from collections import deque
 from dataclasses import dataclass, field
 from queue import SimpleQueue
 from time import perf_counter
+from uuid import uuid4
 
 from pydantic import SecretStr
 
 from app.config import Settings
 from app.core.cache import ContentCache
+from app.core.privacy import mask_text
 from app.core.telemetry import observe
 from app.core.usage import LimitReached, SessionBudget
 from app.i18n import translate
@@ -22,7 +24,7 @@ from app.models.schemas import (
     TranscriptionRequest,
 )
 from app.modules.drill import DrillSession, DrillTurnResult, process_turn
-from app.modules.honeypot import Honeypot
+from app.modules.honeypot import Honeypot, review_message
 from app.modules.shield import Shield
 from app.prompts.personas import PersonaId
 from app.prompts.scenarios import ScenarioId
@@ -77,11 +79,32 @@ class View:
     contributed: bool = False
 
 
+@dataclass(frozen=True)
+class Review:
+    """One pending submission bound to a particular tool, view and confirmation button."""
+
+    mode: Mode
+    view: View = field(repr=False)
+    source: Input = field(repr=False)
+    preview: str = field(repr=False, default="")
+    token: str = field(default_factory=lambda: uuid4().hex)
+
+    @classmethod
+    def prepare(cls, mode: Mode, view: View, source: Input) -> "Review":
+        """Keep original sender indicators only for the local Honeypot report."""
+        if not isinstance(source, str):
+            return cls(mode, view, source)
+        preview = review_message(source) if mode == "honeypot" else mask_text(source).strip()
+        if not preview.strip():
+            raise ValueError("No readable message")
+        return cls(mode, view, source if mode == "honeypot" else preview, preview)
+
+
 class Workspace:
     """One browser session with sequential jobs and a bounded cache of successful calls."""
 
     def __init__(self, settings: Settings, budget: SessionBudget | None = None) -> None:
-        """Retain no HTTP clients or credentials between actions."""
+        """Retain no HTTP clients or Sarvam credentials between actions."""
         self.activity = Activity()
         self.budget = budget or SessionBudget(settings)
         self.cache = (
@@ -90,6 +113,13 @@ class Workspace:
             else None
         )
         self.views: dict[tuple[str, ...], View] = {}
+
+    def clear(self) -> None:
+        """Release conversations and cached responses without resetting the budget."""
+        if self.cache is not None:
+            self.cache.clear()
+        self.views.clear()
+        self.activity = Activity()
 
     def shield(self, language: Language) -> View:
         """Find the last result in the selected language."""
@@ -189,6 +219,7 @@ class Workspace:
                         view.can_contribute = (
                             not sample
                             and source != SMS
+                            and source != mask_text(SMS)
                             and classified
                             and view.shield.category != "safe"
                         )

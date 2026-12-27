@@ -6,6 +6,7 @@ from concurrent.futures import Future, ThreadPoolExecutor, wait
 from functools import partial
 from html import escape
 from pathlib import Path
+from time import time
 from typing import get_args
 
 import streamlit as st
@@ -20,6 +21,7 @@ if __name__ == "__main__":
 
 from app.community import PRACTICE, Warning, contribute, dashboard, listen, share_card
 from app.config import Settings
+from app.core.security import Event, operator_metrics, record
 from app.core.usage import LimitReached, SessionBudget
 from app.i18n import catalogue, tabs, translate
 from app.languages import LANGUAGES, display_name
@@ -30,7 +32,7 @@ from app.prompts.personas import PersonaId
 from app.prompts.scenarios import ScenarioId
 from app.samples import SMS, Mode
 from app.services.sarvam_client import SarvamError
-from app.ui_session import Input, View, Workspace
+from app.ui_session import Input, Review, View, Workspace
 from app.uploads import AUDIO, DOCUMENTS, prepare_upload
 
 S = st.session_state
@@ -43,8 +45,34 @@ def t(key: str) -> str:
     return translate(S.get("language", "English"), key)
 
 
+def _emergency_help() -> None:
+    """Keep official destinations independent of model output, keys and storage."""
+    st.html(f"""
+        <section class="urgent-help" aria-label="{escape(t("fraud"))}">
+          <div class="loss">
+            <a class="hotline" href="tel:1930">{escape(t("call_now"))}</a>
+            <div><strong>{escape(t("money_lost"))}</strong>
+              {escape(t("bank_help"))}
+              <a href="https://cybercrime.gov.in/" target="_blank"
+                 rel="noopener noreferrer">{escape(t("fraud"))} · cybercrime.gov.in ↗</a>
+            </div>
+          </div>
+          <div class="suspicious">
+            <strong>{escape(t("suspect_only"))}</strong>
+            <a href="https://sancharsaathi.gov.in/sfc/" target="_blank"
+               rel="noopener noreferrer">{escape(t("chakshu"))} ↗</a>
+          </div>
+        </section>""")
+
+
+def _dismiss() -> None:
+    """Discard a pending transfer when the user cancels or changes context."""
+    S.pop("pending", None)
+
+
 def _practice(scenario: ScenarioId) -> None:
     """Pass only a fixed scenario ID. Resume an in-progress drill if available."""
+    _dismiss()
     S.scenario = scenario
     current = S.work.training(S.language, scenario)
     if current.sample or (current.drill and current.drill.is_complete):
@@ -54,6 +82,7 @@ def _practice(scenario: ScenarioId) -> None:
 
 def _senior_changed() -> None:
     """Default to recording on an empty form, preserving an existing check."""
+    _dismiss()
     if S.get("sms") or S.get("document") or S.get("recording") or S.get("voice"):
         return
     if S.senior:
@@ -68,6 +97,7 @@ def _senior_changed() -> None:
 
 def _language_changed() -> None:
     """Keep the same tool open when the labels change."""
+    _dismiss()
     old = S.get("previous_language", "English")
     previous = tabs(old)
     active = S.get("modes", previous[0])
@@ -140,44 +170,69 @@ def _finish() -> None:
         S.play_once = mode
 
 
-def _submit(mode: Mode, sample: bool = False) -> None:
-    """Handle a single button or chat submission and hand slow work to a worker."""
-    if "job" in S:
-        return
+def _current_view(mode: Mode) -> View:
     work: Workspace = S.work
     if mode == "shield":
-        if sample:
-            # Programmatically replacing the shared input bypasses the widget's
-            # on_change callback. Drop results for the old input in every language.
-            if S.source != "Message" or S.get("sms") != SMS:
-                _reset("shield")
-            S.source, S.sms = "Message", SMS
-        view = work.shield(S.language)
-    elif mode == "drill":
-        if sample:
-            S.scenario = "upi_collect"
-        view = work.training(S.language, S.scenario)
-    else:
-        view = work.counter(S.language, S.persona)
+        return work.shield(S.language)
+    if mode == "drill":
+        return work.training(S.language, S.scenario)
+    return work.counter(S.language, S.persona)
+
+
+def _submit(mode: Mode, sample: bool = False) -> None:
+    """Only fixed samples run immediately. Custom inputs always stop for review."""
+    if "job" in S:
+        return
+    _dismiss()
+    if sample and mode == "shield":
+        if S.source != "Message" or S.get("sms") != SMS:
+            _reset("shield")
+        S.source, S.sms = "Message", SMS
+    elif sample and mode == "drill":
+        S.scenario = "upi_collect"
+    view = _current_view(mode)
     view.limit = ""
+    view.error = ""
+    if sample:
+        _start(mode, view, None)
+        return
     try:
-        value = None if sample else _read_input(mode)
+        S.pending = Review.prepare(mode, view, _read_input(mode))
     except ValidationError:
         view.error = t("invalid")
-        return
     except ValueError:
         view.error = t("missing") if mode == "shield" and S.source == "Message" else t("invalid")
+
+
+def _approve(token: str) -> None:
+    """Consume a single approval before handing the reviewed snapshot to the worker."""
+    pending: Review | None = S.get("pending")
+    if not pending or pending.token != token or "job" in S:
         return
-    config = Settings().model_copy(update={"mock_tts": S.mock})
+    _dismiss()
+    if pending.view is _current_view(pending.mode):
+        _start(pending.mode, pending.view, pending.source)
+
+
+def _start(mode: Mode, view: View, value: Input | None) -> None:
+    """Run a reviewed input or a built-in example outside the UI thread."""
+    try:
+        config = Settings().model_copy(update={"mock_tts": S.mock})
+    except ValidationError:
+        record(Event.SETTINGS)
+        view.error = t("check_settings")
+        return
+    S.budget.configure(config)
     S.working_mode, S.working_view = mode, view
     with st.spinner(t(PROGRESS[mode]), show_time=True):
-        S.job = _workers().submit(_worker, work, mode, view, config, value)
+        S.job = _workers().submit(_worker, S.work, mode, view, config, value)
         # Fast previews finish on this rerun. Slower jobs continue while widgets render.
         if wait([S.job], timeout=0.65).done:
             _finish()
 
 
 def _reset(mode: Mode) -> None:
+    _dismiss()
     if mode == "drill":
         S.work.views.pop((mode, S.language, S.scenario), None)
     elif mode == "honeypot":
@@ -190,6 +245,7 @@ def _reset(mode: Mode) -> None:
 
 def _clear() -> None:
     """Forget even inactive languages, uploads and cached model responses."""
+    S.work.clear()
     for key in list(S):
         if key not in ("language", "mock", "budget", "senior", "previous_language"):
             del S[key]
@@ -221,13 +277,39 @@ def _telemetry(work: Workspace) -> None:
           </div>
           <div class="requests">{rows}</div>
         </div>""")
-    try:
-        used = work.budget.counters.spent()
-    except LimitReached:
-        st.caption(t("storage"))
-    else:
-        cap = work.budget.limit
-        st.progress(min(1.0, used / cap) if cap else 1.0, text=f"{t('credits')} · {used}/{cap}")
+
+
+def _operations(settings: Settings, budget: SessionBudget) -> None:
+    """Keep shared counters behind a fresh server-side MFA decision on every render."""
+    if not settings.admin_subject:
+        return
+    with st.expander("Operator access", key="operations", on_change="rerun") as panel:
+        if not panel.open:
+            return
+        claims = st.user.to_dict()
+        if "is_logged_in" not in claims:
+            st.caption("Operator sign-in is unavailable.")
+            return
+        if not claims["is_logged_in"]:
+            if st.button("Sign in with your organisation", key="operator_login"):
+                st.login()
+            return
+        if st.button("Sign out", key="operator_logout"):
+            st.logout()
+            return
+        metrics = operator_metrics(settings, claims, now=time())
+        if metrics is None:
+            st.warning("Access denied. An authorised account with recent MFA is required.")
+            return
+        try:
+            used = budget.counters.spent()
+        except LimitReached:
+            st.caption(t("storage"))
+        else:
+            cap = budget.limit
+            st.progress(min(1.0, used / cap) if cap else 1.0, text=f"{t('credits')} · {used}/{cap}")
+        st.caption("Security events in this process since startup")
+        st.json(metrics)
 
 
 @st.fragment(run_every=0.6)
@@ -253,7 +335,7 @@ def _sidebar(work: Workspace, settings: Settings) -> None:
             on_change=_language_changed,
             format_func=display_name,
         )
-        st.toggle(t("mock"), value=settings.mock_tts, key="mock", disabled=busy)
+        st.toggle(t("mock"), value=settings.mock_tts, key="mock", disabled=busy, on_change=_dismiss)
         st.caption(t("silent") if S.mock else t("spoken"))
         st.divider()
         if busy:
@@ -268,6 +350,8 @@ def _sidebar(work: Workspace, settings: Settings) -> None:
             on_click=_clear,
             disabled=busy,
         )
+        st.caption(t("clear_notice"))
+        _operations(settings, work.budget)
 
 
 def _sample(mode: Mode, *, disabled: bool = False) -> None:
@@ -280,6 +364,38 @@ def _sample(mode: Mode, *, disabled: bool = False) -> None:
         disabled=disabled or "job" in S,
         width="stretch",
     )
+
+
+def _review(view: View) -> bool:
+    """Show only the masked model text or a specific unmasked media disclosure."""
+    pending: Review | None = S.get("pending")
+    if pending is None or pending.view is not view:
+        return False
+    with st.container(border=True, key="privacy_review"):
+        if isinstance(pending.source, str):
+            st.write(t("review_send"))
+            st.code(
+                pending.preview,
+                language=None,
+                wrap_lines=True,
+                height=200 if len(pending.preview) > 400 else "content",
+            )
+        else:
+            doc = isinstance(pending.source, DocumentRequest)
+            st.warning(t("doc_notice" if doc else "voice_notice"))
+        st.caption(t("clear_notice"))
+        allow, cancel = st.columns(2)
+        allow.button(
+            t("send_once"),
+            key="approve_" + pending.token,
+            on_click=_approve,
+            args=(pending.token,),
+            type="primary",
+            width="stretch",
+            icon=":material/lock:",
+        )
+        cancel.button(t("cancel"), key="cancel_review", on_click=_dismiss, width="stretch")
+    return True
 
 
 def _notice(view: View) -> None:
@@ -350,7 +466,9 @@ def _shield(work: Workspace) -> None:
                 on_change=_reset,
                 args=("shield",),
             )
+            st.caption(t("privacy"))
         elif S.source == "Image or PDF":
+            st.caption(t("upload_privacy"))
             st.file_uploader(
                 t("upload_doc"),
                 type=list(DOCUMENTS),
@@ -361,6 +479,7 @@ def _shield(work: Workspace) -> None:
                 args=("shield",),
             )
         else:
+            st.caption(t("upload_privacy"))
             st.radio(
                 t("audio_source"),
                 ["Upload", "Record"],
@@ -391,21 +510,21 @@ def _shield(work: Workspace) -> None:
                     on_change=_reset,
                     args=("shield",),
                 )
-        primary, sample = st.columns([1.4, 1], gap="small", wrap=False)
-        with primary:
-            st.button(
-                t("analyze"),
-                type="primary",
-                icon=":material/search:",
-                width="stretch",
-                key="analyze",
-                on_click=_submit,
-                args=("shield",),
-                disabled=busy,
-            )
-        with sample:
-            _sample("shield")
-        st.caption(t("privacy"))
+        if not _review(view):
+            primary, sample = st.columns([1.4, 1], gap="small", wrap=False)
+            with primary:
+                st.button(
+                    t("analyze"),
+                    type="primary",
+                    icon=":material/search:",
+                    width="stretch",
+                    key="analyze",
+                    on_click=_submit,
+                    args=("shield",),
+                    disabled=busy,
+                )
+            with sample:
+                _sample("shield")
         if view.error or (view.limit and not view.shield):
             _notice(view)
     with right, st.container(border=True, key="risk_card"):
@@ -457,6 +576,7 @@ def _drill(work: Workspace) -> None:
             format_func=partial(translate, S.language),
             key="scenario",
             disabled=busy,
+            on_change=_dismiss,
         )
         view = work.training(S.language, S.scenario)
         session = view.drill
@@ -476,7 +596,10 @@ def _drill(work: Workspace) -> None:
             _audio("drill", view.last_turn.audio_bytes, view.last_turn.mocked)
         if view.preview:
             st.caption(t("drill_preview"))
-        elif not session.is_complete:
+        elif session.is_complete:
+            st.success(t("complete"))
+        elif not _review(view):
+            st.caption(t("upload_privacy"))
             st.chat_input(
                 t("reply"),
                 accept_audio=True,
@@ -489,8 +612,6 @@ def _drill(work: Workspace) -> None:
                 on_submit=_submit,
                 args=("drill",),
             )
-        else:
-            st.success(t("complete"))
         _notice(view)
         new, sample = st.columns(2, wrap=False)
         with new:
@@ -538,6 +659,7 @@ def _honeypot(work: Workspace) -> None:
             format_func=partial(translate, S.language),
             key="persona",
             disabled=busy,
+            on_change=_dismiss,
         )
         view = work.counter(S.language, S.persona)
         agent = view.agent
@@ -558,7 +680,8 @@ def _honeypot(work: Workspace) -> None:
             st.write(t("try_chat"))
         if view.sample:
             st.caption(t("separate"))
-        else:
+        elif not _review(view):
+            st.caption(t("privacy"))
             st.chat_input(
                 t("paste_chat"),
                 key="sender",
@@ -634,13 +757,16 @@ def main() -> None:
     try:
         settings = Settings()
     except ValidationError:
+        record(Event.SETTINGS)
+        _emergency_help()
         st.error(t("check_settings"))
         return
     if "budget" not in S:
         S.budget = SessionBudget(settings)
+    elif "job" not in S:
+        S.budget.configure(settings)
     if "work" not in S:
         S.work = Workspace(settings, S.budget)
-    _sidebar(S.work, settings)
     with st.container(key="masthead", horizontal=True, vertical_alignment="center", gap="medium"):
         st.html(
             """<div class="brand">
@@ -656,16 +782,13 @@ def main() -> None:
             disabled="job" in S,
             help=t("senior_help"),
         )
-        st.html(
-            f"""<div class="masthead"><a href="https://cybercrime.gov.in/" target="_blank"
-            rel="noopener noreferrer">{t("fraud")} &nbsp; <b>1930</b> &nbsp;↗</a></div>""",
-            width="content",
-        )
+    _emergency_help()
+    _sidebar(S.work, settings)
     if S.senior:
         st.html('<div class="senior-mode" aria-hidden="true"></div>')
     if "job" in S:
         st.status(t(PROGRESS[S.working_mode]), state="running")
-    shield, drill, counter = st.tabs(tabs(S.language), key="modes", on_change="rerun")
+    shield, drill, counter = st.tabs(tabs(S.language), key="modes", on_change=_dismiss)
     with shield:
         _shield(S.work)
         dashboard(S.language, S.budget.counters)
