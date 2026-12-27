@@ -104,6 +104,10 @@ python3 -m venv .venv
 Use [requirements.txt](requirements.txt) for a runtime-only installation.
 [requirements-dev.txt](requirements-dev.txt) adds the test and code quality tools.
 
+Kavach explicitly listens on port `8501` so a deployment cannot silently
+switch ports when a previous process is still running. For a second local
+instance, run `.venv/bin/python -m streamlit run app/ui.py --server.port 8502`.
+
 ## ⚙️ Configure Sarvam
 
 ### Five Sarvam products

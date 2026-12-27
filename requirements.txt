@@ -10,3 +10,4 @@ qrcode==8.3.1
 sqlcipher3==0.7.0
 streamlit==1.69.0
 tenacity==9.2.1
+uvicorn==0.58.0

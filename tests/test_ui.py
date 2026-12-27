@@ -54,12 +54,23 @@ def _approve(app: AppTest) -> None:
     assert not app.exception and "pending" not in app.session_state
 
 
-def test_cloud_entry_point_starts_in_an_isolated_interpreter() -> None:
-    """Run without pytest's import path or its already-loaded app modules."""
+def test_cloud_entry_point_starts_in_an_isolated_interpreter(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Run with the deployed config, without local secrets or pytest's import path."""
+    config = Path(".streamlit/config.toml")
+    config.parent.mkdir()
+    config.write_bytes((_UI.parents[1] / config).read_bytes())
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("STREAMLIT_SERVER_PORT", raising=False)
     script = """
 import sys
+from streamlit import config
 from streamlit.testing.v1 import AppTest
 
+# Streamlit can fall back to a different port when 8501 is only the implicit default.
+assert config.get_option("server.port") == 8501
+assert config.is_manually_set("server.port")
 app = AppTest.from_file(sys.argv[1], default_timeout=10).run()
 assert not app.exception and len(app.tabs) == 3
 """

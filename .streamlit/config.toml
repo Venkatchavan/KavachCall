@@ -1,4 +1,6 @@
 [server]
+# If the previous process is still listening, don't silently move the app to 8502.
+port = 8501
 enableStaticServing = true
 
 [theme]
