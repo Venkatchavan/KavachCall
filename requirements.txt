@@ -1,9 +1,12 @@
+argon2-cffi==25.1.0
 Authlib==1.10.0
 cachetools==7.3.6
 httpx==0.29.0
 Pillow==13.0.0
 pydantic==2.14.4
 pydantic-settings==2.16.4
+pyotp==2.12.5
+qrcode==8.3.1
 sqlcipher3==0.7.0
 streamlit==1.69.0
 tenacity==9.2.1

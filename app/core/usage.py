@@ -39,7 +39,7 @@ class LimitReached(Exception):
 
 
 class Counters:
-    """Persist only daily totals and explicitly submitted regional counts."""
+    """Store anonymous counts and, for local MFA, one encrypted sign-in record."""
 
     def __init__(
         self,
@@ -108,6 +108,34 @@ class Counters:
                 "SELECT used FROM credits WHERE day=?", (self.day().isoformat(),)
             ).fetchone()
             return int(row[0]) if row else 0
+
+    def admit_operator(self, now: int, step: int, verify: Callable[[], bool]) -> bool:
+        """Serialize sign-ins across sessions so one time step can only succeed once.
+
+        Check the shared limit before running the password hasher. The single row
+        contains only a window start, failure count and last accepted time step.
+        """
+        if self._key is None:
+            return False
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS operator_gate (id INTEGER PRIMARY KEY CHECK(id=1), "
+                "started INTEGER NOT NULL, failures INTEGER NOT NULL, last_step INTEGER NOT NULL)"
+            )
+            started, failures, last_step = db.execute(
+                "SELECT started, failures, last_step FROM operator_gate WHERE id=1"
+            ).fetchone() or (now, 0, -1)
+            if not failures or now >= started + 300:
+                started, failures = now, 0
+            if failures >= 5 or step <= last_step:
+                return False
+            accepted = verify()
+            db.execute(
+                "INSERT OR REPLACE INTO operator_gate VALUES (1, ?, ?, ?)",
+                (now, 0, step) if accepted else (started, failures + 1, last_step),
+            )
+            return accepted
 
     def record(self, region: Region, category: ScamCategory) -> None:
         """Accept only a known broad region and a non-safe risk category."""

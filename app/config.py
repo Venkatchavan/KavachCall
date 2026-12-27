@@ -1,9 +1,11 @@
 """Environment-backed configuration with no import-time side effects."""
 
+import re
 from pathlib import Path
 from typing import Literal, Self
 from urllib.parse import urlsplit
 
+from argon2 import Type, extract_parameters
 from pydantic import (
     Field,
     NonNegativeInt,
@@ -15,7 +17,14 @@ from pydantic import (
 )
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-_KEYS = ("sarvam_api_key_llm", "sarvam_api_key_voice", "sarvam_api_key_doc", "usage_db_key")
+_KEYS = (
+    "sarvam_api_key_llm",
+    "sarvam_api_key_voice",
+    "sarvam_api_key_doc",
+    "usage_db_key",
+    "admin_password_hash",
+    "admin_totp_secret",
+)
 
 
 class Settings(BaseSettings):
@@ -42,6 +51,8 @@ class Settings(BaseSettings):
     usage_db_key: SecretStr | None = Field(default=None, repr=False, exclude=True)
     admin_issuer: str | None = None
     admin_subject: str | None = Field(default=None, repr=False, exclude=True)
+    admin_password_hash: SecretStr | None = Field(default=None, repr=False, exclude=True)
+    admin_totp_secret: SecretStr | None = Field(default=None, repr=False, exclude=True)
     mock_tts: bool = True
     enable_cache: bool = True
     cache_ttl_seconds: PositiveInt = 300
@@ -95,6 +106,28 @@ class Settings(BaseSettings):
                 and self.admin_subject.strip()
             ):
                 raise ValueError("Set both the exact HTTPS issuer and operator subject")
+        if self.admin_password_hash is not None or self.admin_totp_secret is not None:
+            if self.admin_subject or not self.admin_password_hash or not self.admin_totp_secret:
+                raise ValueError("Choose one operator sign-in method and configure both factors")
+            if self.usage_db_key is None or self.admin_totp_secret in (
+                self.usage_db_key,
+                self.sarvam_api_key_llm,
+                self.sarvam_api_key_voice,
+                self.sarvam_api_key_doc,
+            ):
+                raise ValueError("Operator sign-in requires independent TOTP and storage keys")
+            params = extract_parameters(self.admin_password_hash.get_secret_value())
+            if not (
+                params.type == Type.ID
+                and params.version == 19
+                and 19456 <= params.memory_cost <= 131072
+                and 2 <= params.time_cost <= 6
+                and 1 <= params.parallelism <= 8
+                and params.salt_len >= 16
+                and params.hash_len >= 16
+                and re.fullmatch(r"[A-Z2-7]{32}", self.admin_totp_secret.get_secret_value())
+            ):
+                raise ValueError("Use app.setup_operator to create the operator credentials")
         return self
 
     @field_validator("sarvam_api_key_llm", "sarvam_api_key_voice", "sarvam_api_key_doc")

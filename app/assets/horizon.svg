@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 225" fill="none">
+  <defs>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#f65d1d"/><stop offset="1" stop-color="#ffb047"/>
+    </linearGradient>
+    <linearGradient id="ridge" x2="0" y2="1">
+      <stop stop-color="#728ed9"/><stop offset="1" stop-color="#c0cff8"/>
+    </linearGradient>
+    <radialGradient id="sky">
+      <stop stop-color="#ffa967" stop-opacity=".87"/><stop offset=".52" stop-color="#ffbb92" stop-opacity=".52"/>
+      <stop offset="1" stop-color="#ffdbc1" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="strokes" width="3.25" height="3.25" patternUnits="userSpaceOnUse" patternTransform="rotate(27)">
+      <path d="M0 0V4" stroke="#2a458d" stroke-width="1.3"/>
+    </pattern>
+    <pattern id="water" width="6" height="4" patternUnits="userSpaceOnUse">
+      <path d="M0 0 H6" stroke="#fff9f6" stroke-width="1.1"/>
+    </pattern>
+    <linearGradient id="fade">
+      <stop stop-color="#fff" stop-opacity="0"/><stop offset=".37" stop-color="#fff"/>
+    </linearGradient>
+    <mask id="haze"><rect width="720" height="225" fill="url(#fade)"/></mask>
+    <path id="far" d="M0 189Q67 140 165 157C254 172 278 93 339 113C381 127 409 169 487 146C559 124 621 71 720 88V230H0Z"/>
+    <path id="near" d="M36 225Q100 171 212 159C290 153 300 119 377 133C417 140 442 169 488 165C575 158 614 96 720 114V230H36Z"/>
+    <path id="front" d="M103 225C174 201 286 202 353 172S441 140 506 161C601 192 622 122 720 137V230H103Z"/>
+    <path id="bird" d="M0 0Q7 -2 12 5Q14 -2 23 -3Q16 0 12 8Q8 2 0 0Z" fill="#293059"/>
+  </defs>
+  <ellipse cx="480" cy="144" rx="309" ry="143" fill="url(#sky)"/>
+  <g stroke="#fff" stroke-opacity=".9" stroke-width=".8">
+    <circle cx="479" cy="128" r="96"/><circle cx="479" cy="128" r="103"/>
+    <circle cx="479" cy="128" r="119" stroke-dasharray="1 5"/>
+  </g>
+  <circle cx="479" cy="128" r="75" fill="url(#sun)"/>
+  <circle cx="479" cy="128" r="75" fill="url(#water)" opacity=".58"/>
+  <g mask="url(#haze)">
+    <use href="#far" fill="#bec5ed"/><use href="#far" fill="url(#strokes)" opacity=".35"/>
+    <use href="#near" fill="url(#ridge)"/><use href="#near" fill="url(#water)"/>
+    <use href="#front" fill="#667ec7"/><use href="#front" fill="url(#strokes)"/>
+    <path d="M140 225C305 158 368 226 530 173C621 144 636 178 720 153V225Z" fill="#283e85"/>
+    <path d="M140 225C305 158 368 226 530 173C621 144 636 178 720 153V225Z" fill="url(#water)" opacity=".7"/>
+    <path d="M180 226C379 137 552 299 720 171" stroke="#fcaf7b" stroke-width="2"/>
+    <path d="M309 226C428 180 563 242 720 186V230H309Z" fill="#202e67"/>
+  </g>
+  <use href="#bird" transform="translate(300 61) rotate(-8)"/>
+  <use href="#bird" transform="translate(327 48) scale(.72) rotate(12)"/>
+  <use href="#bird" transform="translate(341 80) rotate(-15) scale(.62)"/>
+  <use href="#bird" transform="translate(281 82) scale(.48)"/>
+</svg>

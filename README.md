@@ -36,13 +36,13 @@ For your own input, review the masked text or the file disclosure, then choose
 
 | Tab | Sample | What to look for |
 | --- | --- | --- |
-| **Shield (Detect)** | A bank KYC deadline | A risk estimate, warning signs and a two-sentence explanation |
-| **Drill (Train)** | An OLX buyer's UPI collect request | A practice refusal, the caller's tactics and a Family Safe-Word Card |
-| **Honeypot (Counter)** | A fake bank asking for a fee | An unsent draft, the extracted UPI ID and link, and a downloadable report |
+| **Shield** | A bank KYC deadline | A risk estimate, warning signs and a two-sentence explanation |
+| **Drill** | An OLX buyer's UPI collect request | A practice refusal, the caller's tactics and a Family Safe-Word Card |
+| **Honeypot** | A fake bank asking for a fee | An unsent draft, the extracted UPI ID and link, and a downloadable report |
 
 ### Choose a language or listen
 
-The sidebar offers **15 choices** across all three modes. Pick English, Kannada,
+The language menu at the top offers **15 choices** across all three modes. Pick English, Kannada,
 Hindi, Telugu, Tamil, Malayalam, Gujarati or Bengali. Each of the seven Indian
 languages also has an English mix, including Kanglish and Hinglish. Mixed replies
 combine the local script with English words and use the corresponding Indian
@@ -63,6 +63,9 @@ uses an available browser voice for instructions, practice openings and fixed
 safety tips. Voice availability and automatic playback depend on the device.
 
 ### Live results and sample previews
+
+Use the double arrow at the top left to open the sidebar. It holds **Mock TTS**,
+**Sarvam Telemetry** and **Clear session**.
 
 - **Live** in the Sarvam Telemetry panel means the app called a service. Live
   samples can use API credits. **Cached** means the app reused a previous result.
@@ -168,8 +171,9 @@ DAILY_CREDIT_LIMIT = 500
   supply the keys through Streamlit Secrets or a read-only secret manager mount.
   Set `KAVACH_SECRETS_DIR` to an absolute directory containing files named
   `SARVAM_API_KEY_LLM`, `SARVAM_API_KEY_VOICE`, `SARVAM_API_KEY_DOC` and `USAGE_DB_KEY`.
-  When configured, this directory is the only source for these four values. Missing
-  files disable the corresponding key. Restart after changing deployment settings.
+  If you enable password sign-in, add `ADMIN_PASSWORD_HASH` and `ADMIN_TOTP_SECRET`
+  there too. When configured, this directory is the only source for all six
+  credentials. Restart after changing deployment settings.
 - For exposed API keys, provision replacements, update the secret store, verify the
   replacement, revoke the old keys and check provider usage.
   [OWASP secrets management](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html)
@@ -200,7 +204,45 @@ Public checks need no account. The read-only operator panel is off by default.
 It shows the host's daily budget and aggregate counts of access decisions, rejected
 service keys, rate limits, storage errors and configuration errors. These events
 use fixed log labels, without messages, evidence, IP addresses or identity claims.
-Event counts reset when the process restarts.
+Event counts reset when the process restarts. Choose **one** sign-in method.
+The operator account is separate from your Streamlit Cloud account.
+
+#### Dedicated password and authenticator app
+
+1. Use a private terminal in the project root. For an existing encrypted store,
+   **keep its current database key and path** and run the following command.
+
+   ```sh
+   .venv/bin/python -m app.setup_operator
+   ```
+
+   For a **fresh** database only, add `--new-store` to generate an independent
+   `USAGE_DB_KEY`, a new database path and `APP_ENV="production"`. If you need
+   to preserve existing plaintext counters, use the migration steps above first.
+2. Choose a unique 15–128 character password. Scan the private QR code in an
+   authenticator app, then enter the six-digit code in the terminal. The
+   [offline setup tool](app/setup_operator.py) creates `data/operator.toml`
+   with owner-only permissions after verification. It refuses to overwrite it.
+3. Copy the generated entries into your deployment's top-level secrets. The
+   password is stored as an [Argon2id hash](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).
+   Protect the QR code, `ADMIN_TOTP_SECRET` and the file like passwords. Remove
+   the local file after transfer and clear terminal scrollback. Leave
+   `ADMIN_SUBJECT` and `ADMIN_ISSUER` unset. Restart the app.
+4. Open **Operator access** in the sidebar over HTTPS. Enter the password and a
+   fresh code. Verify the daily credit count appears, then **Sign out**.
+   Replacing both entries with a new enrolment resets a forgotten operator
+   password or lost authenticator. This requires access to deployment secrets.
+
+The app uses [PyOTP](https://pyauth.github.io/pyotp/) to accept only the current
+30-second code. Access expires after 15 minutes and is checked on each render.
+The encrypted database keeps one row with a window start, failure count and
+last accepted time step. Five failed attempts within a five-minute window block
+further attempts for the rest of that window. These protections apply to sessions
+sharing the same database. A storage reset also resets this record.
+
+#### Organisation sign-in with OpenID Connect
+
+Leave `ADMIN_PASSWORD_HASH` and `ADMIN_TOTP_SECRET` unset.
 
 1. Configure a single [Streamlit OpenID Connect provider](https://docs.streamlit.io/develop/concepts/connections/authentication)
    in the deployment's `[auth]` secrets. Register the HTTPS callback at
@@ -224,7 +266,7 @@ The public sidebar shows only the current session's requests and cache activity.
 | --- | --- | --- |
 | `REQUESTS_PER_MINUTE` | 30 | Attempts per Streamlit session in a rolling 60 seconds, including retries and document status checks |
 | `DAILY_CREDIT_LIMIT` | 500 | POST attempts across sessions on one host, resetting at midnight IST. Set to `0` to pause live requests |
-| `USAGE_DB` | `data/kavach.sqlite3` | Writable SQLite file for daily totals and optional regional counts |
+| `USAGE_DB` | `data/kavach.sqlite3` | SQLite file for daily totals, voluntary regional counts and optional MFA attempt tracking |
 
 One app credit covers one POST attempt, including a retry or failure. For example,
 an uncached text check normally uses two credits, plus one for live speech.
@@ -391,7 +433,8 @@ Streamlit interface, use `.venv/bin/python -m pytest -q tests/test_ui.py`.
 The suite checks Cloud startup in an isolated interpreter, all 15 language
 choices, file conversion, voice routing, card contents, regional privacy and
 concurrent requests against the same daily limit. Security tests cover encrypted
-database migration, missing secrets, denied operator access and stale MFA. Privacy
+database migration, missing secrets, denied operator access, code reuse,
+concurrent sign-ins, expiry and sign-out. Privacy
 tests inspect mocked outgoing requests and verify cancellation in the UI.
 
 <details>
@@ -439,6 +482,14 @@ asyncio.run(example())
 </details>
 
 ---
+
+### Interface assets
+
+Kavach serves its own illustrations, fonts and icons. The headings use
+[Newsreader](app/assets/newsreader-LICENSE.txt) and the interface uses
+[DM Sans](app/assets/dm-sans-LICENSE.txt), both under the SIL Open Font
+License. The navigation and input icons are from
+[Lucide](app/assets/lucide-LICENSE.txt). Other scripts use device fonts.
 
 ## 🛠️ Evaluation still needed
 

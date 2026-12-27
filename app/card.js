@@ -8,10 +8,10 @@ export default function ({ parentElement, data }) {
     canvas.width = 1080;
     canvas.height = 1080;
     const ctx = canvas.getContext("2d");
-    ctx.fillStyle = "#0a534a";
+    ctx.fillStyle = "#202950";
     ctx.fillRect(0, 0, 1080, 1080);
-    ctx.fillStyle = "#d5fae4";
-    ctx.font = "bold 46px sans-serif";
+    ctx.fillStyle = "#ffc09c";
+    ctx.font = 'bold 46px "DM Sans", sans-serif';
     ctx.fillText("Kavach AI", 80, 117);
     ctx.textAlign = "right";
     ctx.font = "36px sans-serif";
@@ -34,7 +34,7 @@ export default function ({ parentElement, data }) {
       }
     } while (lines.length > 5 && size > 28);
     lines.forEach((line, i) => ctx.fillText(line, 80, 444 + i * 83, 920));
-    ctx.fillStyle = "#d5fae4";
+    ctx.fillStyle = "#ffc09c";
     ctx.fillRect(80, 876, 920, 3);
     ctx.font = "bold 48px sans-serif";
     ctx.fillText(data.report + "  1930", 80, 986, 528);

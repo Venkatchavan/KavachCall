@@ -69,9 +69,9 @@ assert not app.exception and len(app.tabs) == 3
 def test_all_three_sample_buttons_and_clear_session() -> None:
     app = _app()
     assert [tab.label for tab in app.tabs] == [
-        "🛡️ Shield (Detect)",
-        "🎯 Drill (Train)",
-        "🍯 Honeypot (Counter)",
+        "Shield",
+        "Drill",
+        "Honeypot",
     ]
     assert app.selectbox(key="language").options == [
         display_name(lang) for lang in get_args(Language)

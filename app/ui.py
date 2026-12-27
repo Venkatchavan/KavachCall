@@ -21,7 +21,7 @@ if __name__ == "__main__":
 
 from app.community import PRACTICE, Warning, contribute, dashboard, listen, share_card
 from app.config import Settings
-from app.core.security import Event, operator_metrics, record
+from app.core.security import Event, authenticate_operator, operator_metrics, record
 from app.core.usage import LimitReached, SessionBudget
 from app.i18n import catalogue, tabs, translate
 from app.languages import LANGUAGES, display_name
@@ -34,6 +34,7 @@ from app.samples import SMS, Mode
 from app.services.sarvam_client import SarvamError
 from app.ui_session import Input, Review, View, Workspace
 from app.uploads import AUDIO, DOCUMENTS, prepare_upload
+from app.visuals import stylesheet
 
 S = st.session_state
 SCENARIOS: list[ScenarioId] = ["upi_collect", "digital_arrest", "kyc_urgent", "job_scam"]
@@ -50,12 +51,11 @@ def _emergency_help() -> None:
     st.html(f"""
         <section class="urgent-help" aria-label="{escape(t("fraud"))}">
           <div class="loss">
+            <strong>{escape(t("money_lost"))}</strong>
             <a class="hotline" href="tel:1930">{escape(t("call_now"))}</a>
-            <div><strong>{escape(t("money_lost"))}</strong>
-              {escape(t("bank_help"))}
-              <a href="https://cybercrime.gov.in/" target="_blank"
-                 rel="noopener noreferrer">{escape(t("fraud"))} · cybercrime.gov.in ↗</a>
-            </div>
+            <span>{escape(t("bank_help"))}</span>
+            <a href="https://cybercrime.gov.in/" target="_blank"
+               rel="noopener noreferrer">{escape(t("fraud"))} ↗</a>
           </div>
           <div class="suspicious">
             <strong>{escape(t("suspect_only"))}</strong>
@@ -63,6 +63,46 @@ def _emergency_help() -> None:
                rel="noopener noreferrer">{escape(t("chakshu"))} ↗</a>
           </div>
         </section>""")
+
+
+def _masthead() -> None:
+    """Keep primary accessibility and language controls within reach on mobile."""
+    with st.container(key="masthead", horizontal=True, vertical_alignment="center", gap="medium"):
+        st.html(
+            '<div class="brand"><span aria-hidden="true"></span>Kavach AI</div>',
+            width="stretch",
+        )
+        st.toggle(
+            t("senior"),
+            key="senior",
+            on_change=_senior_changed,
+            disabled="job" in S,
+            help=t("senior_help"),
+        )
+        st.selectbox(
+            t("language"),
+            LANGUAGES,
+            key="language",
+            disabled="job" in S,
+            on_change=_language_changed,
+            format_func=display_name,
+            label_visibility="collapsed",
+            width=204,
+        )
+
+
+def _intro() -> None:
+    """Use a single page heading, reflecting the active tool and selected language."""
+    title, description = {
+        t("drill"): ("drill_title", "drill_help"),
+        t("honeypot"): ("counter_title", "counter_help"),
+    }.get(S.get("modes", ""), ("shield_title", "shield_desc"))
+    typography = "latin" if S.language == "English" else "indic"
+    st.html(f"""
+        <div class="intro {typography}">
+          <h1>{escape(t(title))}</h1>
+          <p>{escape(t(description))}</p>
+        </div>""")
 
 
 def _dismiss() -> None:
@@ -279,27 +319,85 @@ def _telemetry(work: Workspace) -> None:
         </div>""")
 
 
+def _sign_in() -> None:
+    """Consume the form values once. Keep only a server-side grant on success."""
+    password = S.pop("operator_password", "")
+    code = S.pop("operator_code", "")
+    S.pop("_operator_session", None)
+    try:
+        settings = Settings()
+        grant = authenticate_operator(
+            settings, SessionBudget(settings).counters, password, code, now=time()
+        )
+    except (ValidationError, LimitReached):
+        record(Event.ACCESS_DENIED)
+        grant = None
+    if grant is not None:
+        S["_operator_session"] = grant
+    else:
+        S["_login_failed"] = True
+
+
+def _local_metrics(settings: Settings) -> dict[str, int] | None:
+    """Render the dedicated operator sign-in only for a configured deployment."""
+    grant = S.get("_operator_session")
+    if grant is not None:
+        metrics = operator_metrics(settings, {}, grant=grant, now=time())
+        if metrics is not None:
+            st.button(
+                "Sign out", key="operator_logout", on_click=S.pop, args=("_operator_session", None)
+            )
+            return metrics
+        S.pop("_operator_session", None)
+        st.caption("Sign in again to refresh operator access.")
+    with st.form("operator_credentials", clear_on_submit=True):
+        st.text_input("Operator password", type="password", key="operator_password", max_chars=128)
+        st.text_input(
+            "Authenticator code",
+            type="password",
+            key="operator_code",
+            max_chars=6,
+            autocomplete="one-time-code",
+        )
+        st.form_submit_button("Sign in", on_click=_sign_in)
+    if S.pop("_login_failed", False):
+        st.warning("Sign-in failed. Use a fresh code or wait five minutes and try again.")
+    return None
+
+
+def _organisation_metrics(settings: Settings) -> dict[str, int] | None:
+    claims = st.user.to_dict()
+    if "is_logged_in" not in claims:
+        st.caption("Operator sign-in is unavailable.")
+        return None
+    if not claims["is_logged_in"]:
+        if st.button("Sign in with your organisation", key="operator_login"):
+            st.login()
+        return None
+    if st.button("Sign out", key="operator_logout"):
+        st.logout()
+        return None
+    metrics = operator_metrics(settings, claims, now=time())
+    if metrics is None:
+        st.warning("Access denied. An authorised account with recent MFA is required.")
+    return metrics
+
+
 def _operations(settings: Settings, budget: SessionBudget) -> None:
     """Keep shared counters behind a fresh server-side MFA decision on every render."""
-    if not settings.admin_subject:
+    if not settings.admin_password_hash:
+        S.pop("_operator_session", None)
+    if not (settings.admin_subject or settings.admin_password_hash):
         return
     with st.expander("Operator access", key="operations", on_change="rerun") as panel:
         if not panel.open:
             return
-        claims = st.user.to_dict()
-        if "is_logged_in" not in claims:
-            st.caption("Operator sign-in is unavailable.")
-            return
-        if not claims["is_logged_in"]:
-            if st.button("Sign in with your organisation", key="operator_login"):
-                st.login()
-            return
-        if st.button("Sign out", key="operator_logout"):
-            st.logout()
-            return
-        metrics = operator_metrics(settings, claims, now=time())
+        metrics = (
+            _local_metrics(settings)
+            if settings.admin_password_hash
+            else _organisation_metrics(settings)
+        )
         if metrics is None:
-            st.warning("Access denied. An authorised account with recent MFA is required.")
             return
         try:
             used = budget.counters.spent()
@@ -327,14 +425,6 @@ def _sidebar(work: Workspace, settings: Settings) -> None:
     busy = "job" in S
     with st.sidebar:
         st.html(f'<h2 class="preferences">{t("preferences")}</h2>')
-        st.selectbox(
-            t("language"),
-            LANGUAGES,
-            key="language",
-            disabled=busy,
-            on_change=_language_changed,
-            format_func=display_name,
-        )
         st.toggle(t("mock"), value=settings.mock_tts, key="mock", disabled=busy, on_change=_dismiss)
         st.caption(t("silent") if S.mock else t("spoken"))
         st.divider()
@@ -425,7 +515,6 @@ def _audio(mode: Mode, data: bytes, silent: bool) -> None:
 def _shield(work: Workspace) -> None:
     view = work.shield(S.language)
     busy = "job" in S
-    st.header(t("shield_title"), anchor=False)
     if (
         S.senior
         and S.get("source", "Voice note") == "Voice note"
@@ -434,9 +523,7 @@ def _shield(work: Workspace) -> None:
         st.write(t("voice_help"))
         if S.modes == t("shield"):
             listen(S.language, "help", t("voice_help"))
-    else:
-        st.caption(t("shield_desc"))
-    left, right = st.columns([1.06, 1], gap="medium")
+    left, right = st.columns([1.3, 1], gap="small")
     with left, st.container(border=True, key="input_card"):
         st.segmented_control(
             t("input"),
@@ -459,7 +546,7 @@ def _shield(work: Workspace) -> None:
             st.text_area(
                 t("suspicious"),
                 key="sms",
-                height=176,
+                height=142,
                 max_chars=16000,
                 placeholder=t("paste"),
                 disabled=busy,
@@ -531,12 +618,12 @@ def _shield(work: Workspace) -> None:
         result = view.shield
         if not result:
             st.html(f"""<div class="empty-result">
-            <div class="lens"><i></i><i></i><i></i></div>
+            <div class="inspection" aria-hidden="true"></div>
             <h3>{t("ready")}</h3><p>{t("try")}</p></div>""")
             return
         risk = round(result.risk_score * 100)
         _notice(view)
-        tone = "red" if risk >= 70 else "orange" if risk >= 35 else "green"
+        tone = "red" if risk >= 70 else "orange" if risk >= 35 else "low"
         st.html(f"""<div class="score {tone}">
             <div><small>{t("probability")}</small><h3>{t(result.category)}</h3></div>
             <strong>{risk}%</strong></div>
@@ -566,9 +653,7 @@ def _shield(work: Workspace) -> None:
 
 def _drill(work: Workspace) -> None:
     busy = "job" in S
-    st.header(t("drill_title"), anchor=False)
-    st.caption(t("drill_help"))
-    left, right = st.columns([1.15, 1], gap="medium")
+    left, right = st.columns([1.3, 1], gap="small")
     with left, st.container(border=True, key="practice_card"):
         st.selectbox(
             t("scenario"),
@@ -649,9 +734,7 @@ def _drill(work: Workspace) -> None:
 
 def _honeypot(work: Workspace) -> None:
     busy = "job" in S
-    st.header(t("counter_title"), anchor=False)
-    st.caption(t("counter_help"))
-    left, right = st.columns([1.15, 1], gap="medium")
+    left, right = st.columns([1.3, 1], gap="small")
     with left, st.container(border=True, key="counter_card"):
         st.selectbox(
             t("persona"),
@@ -752,8 +835,13 @@ def _honeypot(work: Workspace) -> None:
 
 def main() -> None:
     """Render the three tools and the current session's controls and metrics."""
-    st.set_page_config(page_title="Kavach AI", page_icon="🛡️", layout="wide")
-    st.html(Path(__file__).with_suffix(".css"))
+    st.set_page_config(
+        page_title="Kavach AI",
+        page_icon=":material/shield:",
+        layout="wide",
+        initial_sidebar_state="collapsed",
+    )
+    st.html(stylesheet())
     try:
         settings = Settings()
     except ValidationError:
@@ -767,27 +855,14 @@ def main() -> None:
         S.budget.configure(settings)
     if "work" not in S:
         S.work = Workspace(settings, S.budget)
-    with st.container(key="masthead", horizontal=True, vertical_alignment="center", gap="medium"):
-        st.html(
-            """<div class="brand">
-            <span class="mark" aria-hidden="true"></span>
-            <h1>Kavach <span>AI</span></h1>
-        </div>""",
-            width="stretch",
-        )
-        st.toggle(
-            t("senior"),
-            key="senior",
-            on_change=_senior_changed,
-            disabled="job" in S,
-            help=t("senior_help"),
-        )
+    _masthead()
     _emergency_help()
     _sidebar(S.work, settings)
     if S.senior:
         st.html('<div class="senior-mode" aria-hidden="true"></div>')
     if "job" in S:
         st.status(t(PROGRESS[S.working_mode]), state="running")
+    _intro()
     shield, drill, counter = st.tabs(tabs(S.language), key="modes", on_change=_dismiss)
     with shield:
         _shield(S.work)

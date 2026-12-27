@@ -1,17 +1,33 @@
+[server]
+enableStaticServing = true
+
 [theme]
 base = "light"
-primaryColor = "#087665"
-backgroundColor = "#f5f8f7"
-secondaryBackgroundColor = "#edf4f2"
-textColor = "#162e34"
-borderColor = "#d5e2df"
-baseRadius = "0.75rem"
-buttonRadius = "0.6rem"
+primaryColor = "#252b50"
+backgroundColor = "#fafbff"
+secondaryBackgroundColor = "#f3f5fb"
+textColor = "#171b32"
+borderColor = "#d8dce9"
+baseRadius = "0.65rem"
+buttonRadius = "full"
 showWidgetBorder = true
+font = "DM Sans, sans-serif"
+
+[[theme.fontFaces]]
+family = "DM Sans"
+url = "app/static/dm-sans.woff2"
+weight = "100 1000"
+style = "normal"
+
+[[theme.fontFaces]]
+family = "Newsreader"
+url = "app/static/newsreader.woff2"
+weight = "200 800"
+style = "normal"
 
 [theme.sidebar]
 backgroundColor = "#ffffff"
-secondaryBackgroundColor = "#f2f6f5"
+secondaryBackgroundColor = "#f1f4fc"
 
 [client]
 toolbarMode = "minimal"

@@ -25,9 +25,9 @@ PRACTICE: dict[ScamCategory, ScenarioId] = {
 }
 
 _BUTTON = """button {font: inherit; font-size:1rem; font-weight:600; cursor:pointer; width:100%;
-padding:.72rem; border-radius:.7rem; color:#085748; background:#e3f6ec; border:1px solid #a7d8c6}
-button:hover {background:#d3efdf}
-button:focus-visible {outline:3px solid #227e6e;outline-offset:-4px}
+padding:.72rem; border-radius:2rem; color:#252b50; background:#eef1fb; border:1px solid #ccd4f0}
+button:hover {background:#e3e8fa}
+button:focus-visible {outline:3px solid #d75522;outline-offset:-4px}
 span {display:block;line-height:1.6}"""
 _card = component(
     "kavach_warning",
