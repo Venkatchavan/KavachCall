@@ -12,11 +12,11 @@
   "tip_digital_arrest": "Arrest అని బెదిరించినా డబ్బు అడిగినా call ఆపండి. Official number ద్వారా నిర్ధారించుకోండి.",
   "tip_job_scam": "Recruiter డబ్బు అడిగితే ఆగండి. Company తో offer verify చేయండి.",
   "voice_help": "Message record చేసి Check చేయండి. Personal details చెప్పకండి.",
-  "sample_reply": "డబ్బు రావడానికి collect request ఒప్పుకోను. Bank app లో నేనే check చేస్తాను.",
+  "sample_reply_upi_collect": "డబ్బు రావడానికి collect request ఒప్పుకోను. Bank app లో నేనే check చేస్తాను.",
   "flag_freeze": "Account freeze చేస్తామనే బెదిరింపు",
   "flag_link": "Bank details అడిగే link",
   "sample_warning": "తక్కువ time ఇచ్చి మీ bank details అడుగుతున్నారు. Link తెరవకుండా bank లో నేరుగా check చేయండి.",
-  "sample_caller": "ఇంత time తీసుకుంటే ఇవాళ pickup కుదరదేమో!",
+  "sample_caller_upi_collect": "ఇంత time తీసుకుంటే ఇవాళ pickup కుదరదేమో!",
   "practice_label": "Practice కోసం.",
   "family_card": "Family రహస్య పదం\nకుటుంబంతో ఒక private word ఎంచుకోండి. ఇక్కడ రాయకండి. Emergency call వస్తే saved number కి తిరిగి call చేయండి. ఆ word అడిగి విషయం verify చేయండి. OTP లేదా PIN చెప్పకండి.",
   "opening_job_scam": "ఇవాళ fee కట్టకపోతే job offer పోతుందని recruiter అంటున్నారు. ఏం చేస్తారు?",
@@ -44,5 +44,11 @@
   "tech_novice_auntie_delay_2": "Payment screen కోసం చూస్తూ వేరే చోటికి వచ్చాను.",
   "tech_novice_auntie_follow_0": "కొంచెం wait చేస్తారా?",
   "tech_novice_auntie_follow_1": "నేను ఏ screen లో ఉన్నాను?",
-  "tech_novice_auntie_follow_2": "కాస్త slow గా వెళ్దామా?"
+  "tech_novice_auntie_follow_2": "కాస్త slow గా వెళ్దామా?",
+  "sample_reply_job_scam": "Job కోసం fee ఇవ్వను. Company దగ్గర నేనే check చేస్తాను.",
+  "sample_caller_job_scam": "ఈరోజే hiring ముగుస్తుంది, team ఇంకా వేచి ఉంది.",
+  "sample_reply_digital_arrest": "Parcel గురించి phone లో మాట్లాడను. Police దగ్గర నేనే check చేస్తాను.",
+  "sample_caller_digital_arrest": "Parcel case review ఈరోజే ఉంది.",
+  "sample_reply_kyc_urgent": "Code share చేయను. Bank లో నేనే check చేస్తాను.",
+  "sample_caller_kyc_urgent": "Bank branch కాసేపట్లో close అవుతుంది."
 }

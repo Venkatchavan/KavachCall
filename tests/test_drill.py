@@ -33,7 +33,7 @@ from tests.fakes import MockSarvam, wav_bytes
 
 _CHECKS = ("otp", "pin", "upi_id", "aadhaar", "transfer", "refused", "verified", "ended_call")
 _LINES: dict[DrillLanguage, str] = {
-    lang: catalogue(lang)["sample_caller"] for lang in get_args(DrillLanguage)
+    lang: catalogue(lang)["sample_caller_upi_collect"] for lang in get_args(DrillLanguage)
 }
 
 

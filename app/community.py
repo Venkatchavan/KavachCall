@@ -1,28 +1,21 @@
 """Optional regional statistics and family cards built from fixed, translated copy."""
 
 from collections import Counter
-from dataclasses import dataclass
+from collections.abc import Callable
 from functools import partial
 from html import escape
 from pathlib import Path
-from urllib.parse import urlencode
 
 import streamlit as st
 from streamlit.components.v2 import component
 
 from app.core.usage import CATEGORIES, REGIONS, Counters, Counts, LimitReached
+from app.family import FAMILY_LANGUAGES
+from app.family import PRACTICE as PRACTICE
+from app.family import Warning as Warning
 from app.i18n import translate
-from app.languages import VOICES, Language
-from app.models.schemas import ScamCategory
-from app.prompts.scenarios import ScenarioId
+from app.languages import VOICES, Language, TranslationCode
 from app.ui_session import View
-
-PRACTICE: dict[ScamCategory, ScenarioId] = {
-    "digital_arrest": "digital_arrest",
-    "upi_collect": "upi_collect",
-    "kyc_phishing": "kyc_urgent",
-    "job_scam": "job_scam",
-}
 
 _BUTTON = """button {font: inherit; font-size:1rem; font-weight:600; cursor:pointer; width:100%;
 padding:.72rem; border-radius:2rem; color:#252b50; background:#eef1fb; border:1px solid #ccd4f0}
@@ -58,46 +51,53 @@ def listen(language: Language, key: str, prompt: str, *, advice: bool = False) -
     )
 
 
-@dataclass(frozen=True)
-class Warning:
-    """Only a fixed category and language can enter an outbound link or image."""
-
-    category: ScamCategory
-    language: Language
-
-    def __post_init__(self) -> None:
-        if self.category not in PRACTICE:
-            raise ValueError("No warning card for this category")
-
-    @property
-    def message(self) -> str:
-        """Build an inspectable message without the underlying evidence."""
-        t = partial(translate, self.language)
-        return (
-            f"Kavach AI · {t(self.category)}\n\n{t('tip_' + self.category)}\n\n"
-            f"{t('fraud')} · 1930 · cybercrime.gov.in"
-        )
-
-    @property
-    def whatsapp(self) -> str:
-        """Open a draft without choosing a recipient or sending anything."""
-        return "https://wa.me/?" + urlencode({"text": self.message})
-
-
-def share_card(warning: Warning) -> None:
-    """Show the exact public advice before offering any sharing action."""
-    t = partial(translate, warning.language)
+def share_card(view: View, start: Callable[[View, TranslationCode], None], *, busy: bool) -> None:
+    """Preview exactly what the recipient will see and require a deliberate translation."""
+    assert view.shield
+    t = partial(translate, view.language)
+    source = VOICES[view.language]
     with st.expander(t("share"), icon=":material/share:"):
+        options = list(FAMILY_LANGUAGES)
+        target = st.selectbox(
+            t("family_language"),
+            options,
+            index=options.index(source),
+            format_func=FAMILY_LANGUAGES.__getitem__,
+            key=f"family_target_{source}",
+            on_change=view.clear_translation,
+            disabled=busy,
+        )
+        result = view.translation
+        if result and result.target_language_code != target:
+            result = None
+        if target != source:
+            st.caption(t("translate_notice"))
+            if result is None:
+                st.button(
+                    t("translate_warning"),
+                    icon=":material/translate:",
+                    key="translate_warning",
+                    on_click=start,
+                    args=(view, target),
+                    width="stretch",
+                    disabled=busy,
+                )
+                if view.translation_error:
+                    st.warning(t(view.translation_error))
+        warning = Warning(view.shield.category, view.language, result)
+        labels = warning.labels
+        language = FAMILY_LANGUAGES[result.target_language_code if result else source]
+        st.caption(f"{language} · Sarvam Translate" if result else language)
         st.html(f'<div class="family-warning">{escape(warning.message)}</div>')
         st.caption(t("review"))
         st.link_button(t("whatsapp"), warning.whatsapp, icon=":material/chat:", width="stretch")
         _card(
             key="save_warning",
             data={
-                "title": t(warning.category),
-                "tip": t("tip_" + warning.category),
-                "family": t("share"),
-                "report": t("fraud"),
+                "title": labels[warning.category],
+                "tip": warning.tip,
+                "family": labels["share"],
+                "report": labels["fraud"],
                 "save": t("png") + " · PNG",
             },
         )

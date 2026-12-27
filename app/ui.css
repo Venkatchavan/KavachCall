@@ -195,6 +195,34 @@
 [data-testid="stMain"]:has(.senior-mode) [role="tab"] p {font-size:1.08rem;}
 [data-testid="stMain"]:has(.senior-mode) [role="tabpanel"] small {font-size:1rem;}
 [data-testid="stMain"]:has(.senior-mode) [data-testid="stAudioInput"] button {min-width:3.25rem; min-height:3.25rem;}
+[data-testid="stElementContainer"]:has(.senior-mode) {display: none;}
+.senior-heading {
+  padding: 1.35rem 1.5rem; font-size: clamp(1.65rem, 3.6vw, 2.6rem);
+  font-weight: 680; line-height: 1.35; letter-spacing: -.025em; color: var(--ink);
+  background: var(--art-horizon) no-repeat right bottom / auto 100%, #ebefff;
+  padding-right: 32%; border-radius: 1.25rem;
+}
+.st-key-senior_choices .st-key-check_message {--action: var(--art-message-square);}
+.st-key-senior_choices .st-key-upload_screenshot {--action: var(--art-file-text);}
+.st-key-senior_choices .st-key-record_voice {--action: var(--art-audio-lines);}
+[data-testid="stMain"] .st-key-senior_choices button {
+  border: 1.5px solid #c1cce9; background: #fff; color: var(--ink);
+  border-radius: 1.2rem; padding: 1.2rem .8rem; gap: 1rem; flex-direction: column;
+  box-shadow: 0 5px 0 #dfe5f6; height: 100%;
+}
+.st-key-senior_choices [data-testid="stColumn"] {display: flex;}
+.st-key-senior_choices [data-testid="stColumn"] > div {flex: 1;}
+.st-key-senior_choices [data-testid="stElementContainer"],
+.st-key-senior_choices [data-testid="stButton"] {height: 100%;}
+.st-key-senior_choices button p {font-weight: 650;}
+.st-key-senior_choices button::before {
+  content: ""; flex: none; width: 4.4rem; height: 4.4rem; border-radius: 50%;
+  background: var(--action) center/2.2rem no-repeat, #ffefe5;
+}
+[data-testid="stMain"] .st-key-senior_choices button:hover {
+  border-color: var(--blue); background: #f5f7ff; box-shadow: 0 5px 0 #cdd7f5;
+}
+.st-key-choice_help {max-width: 34rem; margin: .85rem auto;}
 @media (max-width: 900px) {
   .intro {padding-right: 34%;}
   .intro::before {background-size: auto 9rem; mask-image: linear-gradient(90deg, transparent 51%, black 72%);}
@@ -220,6 +248,17 @@
   [data-testid="stMain"]:has(.senior-mode) [role="tabpanel"] button p {font-size:1.04rem;}
 }
 @media (max-width: 640px) {
+  [data-testid="stMain"]:has(.senior-mode) [data-testid="stMainBlockContainer"] {padding-top: 2.3rem;}
+  [data-testid="stMain"]:has(.senior-mode) [role="tablist"] {margin-top: -.65rem;}
+  [role="tabpanel"] [data-testid="stButton"] button p {
+    white-space: normal; overflow-wrap: anywhere; text-overflow: clip;
+  }
+  .senior-heading {padding: .85rem 1rem; background: #ebefff;}
+  [data-testid="stMain"] .st-key-senior_choices button {
+    flex-direction: row; justify-content: flex-start; padding: .8rem 1rem; text-align: left;
+  }
+  .st-key-senior_choices button::before {width: 3rem; height: 3rem; background-size: 1.6rem, auto;}
+  .st-key-choice_help {margin-top: 0;}
   [data-testid="stColumn"]:has(.st-key-risk_card .score) {order: -1;}
   .intro {min-height: 10rem; padding: 1.2rem 27% 1.2rem 1rem;}
   .intro::before {background-size: auto 5.8rem; background-position: right -1.65rem bottom; mask-image: linear-gradient(90deg, transparent 64%, black 80%);}

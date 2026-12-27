@@ -14,14 +14,16 @@ from app.core.cache import ContentCache
 from app.core.privacy import mask_text
 from app.core.telemetry import observe
 from app.core.usage import LimitReached, SessionBudget
+from app.family import Warning
 from app.i18n import translate
-from app.languages import MIXES, VOICES, Language
+from app.languages import MIXES, VOICES, Language, TranslationCode
 from app.models.schemas import (
     DocumentRequest,
     ScamAnalysisResult,
     ShieldRequest,
     TelemetryMetric,
     TranscriptionRequest,
+    TranslationResult,
 )
 from app.modules.drill import DrillSession, DrillTurnResult, process_turn
 from app.modules.honeypot import Honeypot, review_message
@@ -53,6 +55,18 @@ class Activity:
     recent: deque[Event] = field(default_factory=lambda: deque(maxlen=40))
     calls: int = 0
 
+    def publish(self, mode: Mode, metric: TelemetryMetric, *, offline: bool = False) -> None:
+        """Queue only product metadata, with zero network attempts for previews."""
+        self.queue.put(
+            Event(
+                mode,
+                metric.product,
+                "preview" if offline else metric.outcome,
+                metric.latency_ms,
+                0 if offline else metric.attempts,
+            )
+        )
+
     def drain(self) -> None:
         """Update the session's bounded display log on the script thread."""
         while not self.queue.empty():
@@ -67,6 +81,8 @@ class View:
 
     language: Language
     shield: ScamAnalysisResult | None = None
+    translation: TranslationResult | None = None
+    translation_error: str = ""
     silent: bool = False
     drill: DrillSession | None = None
     last_turn: DrillTurnResult | None = None
@@ -77,6 +93,11 @@ class View:
     limit: str = ""
     can_contribute: bool = False
     contributed: bool = False
+
+    def clear_translation(self) -> None:
+        """Discard any translation or failure tied to a previous result or recipient."""
+        self.translation = None
+        self.translation_error = ""
 
 
 @dataclass(frozen=True)
@@ -139,6 +160,21 @@ class Workspace:
             view.agent = Honeypot(language=language, persona=persona)
         return view
 
+    async def translate_warning(
+        self, view: View, settings: Settings, target: TranslationCode
+    ) -> None:
+        """Translate the category's stock description without rerunning or replacing Shield."""
+        if view.shield is None:
+            raise ValueError("No warning to translate.")
+        request = Warning(view.shield.category, view.language).request(target)
+        view.clear_translation()
+        with observe(lambda metric: self.activity.publish("shield", metric)):
+            async with (
+                asyncio.timeout(15),
+                SarvamClient(settings, cache=self.cache, budget=self.budget) as client,
+            ):
+                view.translation = await client.translate(request)
+
     async def run(
         self,
         mode: Mode,
@@ -149,12 +185,14 @@ class Workspace:
         """Run one action. Only an omitted input selects a fixed example and enables preview."""
         sample = value is None
         source = value
-        if source is None:
-            source = {
-                "shield": SMS,
-                "drill": translate(view.language, "sample_reply"),
-                "honeypot": SCAMMER,
-            }[mode]
+        if mode == "drill":
+            if view.drill is None or view.sample or (sample and view.drill.history):
+                raise ValueError("Start a new drill before switching to or from a sample.")
+            if sample:
+                source = translate(view.language, f"sample_reply_{view.drill.scenario}")
+        elif sample:
+            source = SMS if mode == "shield" else SCAMMER
+        assert source is not None
         needs_voice = mode != "honeypot" and not settings.mock_tts
         preview = sample and (
             not settings.sarvam_api_key_llm or (needs_voice and not settings.sarvam_api_key_voice)
@@ -163,6 +201,7 @@ class Workspace:
         view.limit = ""
         if mode == "shield":
             view.shield = None
+            view.clear_translation()
             view.sample = False
             view.preview = False
             view.can_contribute = False
@@ -172,7 +211,9 @@ class Workspace:
             config = settings
             transport = None
             if offline:
-                transport = preview_transport(mode, view.language)
+                transport = preview_transport(
+                    mode, view.language, scenario=view.drill.scenario if view.drill else None
+                )
                 # The isolated mock transport never opens sockets or uses live credentials.
                 config = settings.model_copy(
                     update={
@@ -192,15 +233,7 @@ class Workspace:
                 observed = True
                 if metric.product == "sarvam-prism" and metric.outcome == "success":
                     classified = True
-                self.activity.queue.put(
-                    Event(
-                        mode,
-                        metric.product,
-                        "preview" if offline else metric.outcome,
-                        metric.latency_ms,
-                        0 if offline else metric.attempts,
-                    )
-                )
+                self.activity.publish(mode, metric, offline=offline)
 
             with observe(record):
                 async with SarvamClient(

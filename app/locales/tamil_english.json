@@ -12,11 +12,11 @@
   "tip_digital_arrest": "Arrest மிரட்டல் அல்லது பணக் கோரிக்கை வந்தால் call முடிக்கவும். Official number மூலம் விசாரிக்கவும்.",
   "tip_job_scam": "Recruiter பணம் கேட்டால் நிறுத்துங்கள். Company யிடம் நேராக offer சரிபாருங்கள்.",
   "voice_help": "Message record செய்து Check செய்யவும். Personal details சொல்லாதீர்கள்.",
-  "sample_reply": "பணம் பெற collect request ஏற்க மாட்டேன். Bank app வழியாக நானே check செய்வேன்.",
+  "sample_reply_upi_collect": "பணம் பெற collect request ஏற்க மாட்டேன். Bank app வழியாக நானே check செய்வேன்.",
   "flag_freeze": "Account freeze மிரட்டல்",
   "flag_link": "Bank details கேட்கும் link",
   "sample_warning": "குறைந்த time கொடுத்து bank details கேட்கிறார்கள். Link திறக்காமல் நேராக bank இல் check செய்யுங்கள்.",
-  "sample_caller": "இவ்வளவு நேரம் எடுத்தா இன்னிக்கு pickup முடியாதே!",
+  "sample_caller_upi_collect": "இவ்வளவு நேரம் எடுத்தா இன்னிக்கு pickup முடியாதே!",
   "practice_label": "Practice மட்டும்.",
   "family_card": "Family ரகசியச் சொல்\nகுடும்பத்துடன் ஒரு private word தேர்வு செய்யுங்கள். இங்கே எழுதாதீர்கள். Emergency call வந்தால் saved number இல் திரும்ப அழையுங்கள். அந்த word கேட்டு விவரத்தை verify செய்யுங்கள். OTP அல்லது PIN சொல்லாதீர்கள்.",
   "opening_job_scam": "இன்று fee கட்டாவிட்டால் job offer போய்விடும் என்கிறார் recruiter. என்ன செய்வீர்கள்?",
@@ -44,5 +44,11 @@
   "tech_novice_auntie_delay_2": "Payment screen தேடி வேற இடம் வந்துட்டேன்.",
   "tech_novice_auntie_follow_0": "கொஞ்சம் wait பண்றீங்களா?",
   "tech_novice_auntie_follow_1": "நான் எந்த screen ல இருந்தேன்?",
-  "tech_novice_auntie_follow_2": "கொஞ்சம் slow வா போகலாமா?"
+  "tech_novice_auntie_follow_2": "கொஞ்சம் slow வா போகலாமா?",
+  "sample_reply_job_scam": "Job க்கு fee தர மாட்டேன். Company யிடம் நேரடியாக check செய்வேன்.",
+  "sample_caller_job_scam": "இன்றுடன் hiring முடிகிறது, team காத்திருக்கிறது.",
+  "sample_reply_digital_arrest": "Parcel பற்றி phone இல் பேச மாட்டேன். Police இடம் நேரடியாக check செய்வேன்.",
+  "sample_caller_digital_arrest": "Parcel case இன்று review க்கு வருகிறது.",
+  "sample_reply_kyc_urgent": "Code share செய்ய மாட்டேன். Bank இல் நேரடியாக check செய்வேன்.",
+  "sample_caller_kyc_urgent": "Bank branch மூடும் நேரம் நெருங்கிவிட்டது."
 }

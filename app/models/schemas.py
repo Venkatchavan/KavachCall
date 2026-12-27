@@ -1,6 +1,7 @@
 """Strict application contracts, independent of Sarvam's HTTP response envelopes."""
 
 import re
+import unicodedata
 from typing import Annotated, Literal, Self
 
 from pydantic import (
@@ -15,14 +16,21 @@ from pydantic import (
     model_validator,
 )
 
-from app.languages import MIXES, VoiceCode, has_script
+from app.languages import MIXES, TRANSLATION_SCRIPTS, TranslationCode, VoiceCode, has_script
 
 ShieldLanguage = VoiceCode
 
 Text = Annotated[str, StringConstraints(min_length=1, pattern=r"\S")]
 LanguageCode = Annotated[str, StringConstraints(pattern=r"^[a-z]{2,3}-[A-Z]{2}$")]
 Probability = Annotated[float, Field(ge=0, le=1)]
-Product = Literal["sarvam-105b", "sarvam-prism", "saaras:v4", "bulbul:v4-flash", "document-ai"]
+Product = Literal[
+    "sarvam-105b",
+    "sarvam-prism",
+    "saaras:v4",
+    "bulbul:v4-flash",
+    "document-ai",
+    "sarvam-translate:v1",
+]
 
 ScamCategory = Literal["digital_arrest", "upi_collect", "kyc_phishing", "job_scam", "safe"]
 
@@ -238,6 +246,46 @@ class TranscriptionResult(StrictModel):
 
     transcript: str
     language_code: LanguageCode | None
+
+
+class TranslationRequest(StrictModel):
+    """A short text and an explicit language pair for Sarvam Translate."""
+
+    input: Text = Field(max_length=2000, repr=False)
+    source_language_code: VoiceCode
+    target_language_code: TranslationCode
+
+    @model_validator(mode="after")
+    def different_languages(self) -> Self:
+        """Identical languages need no network request."""
+        if self.source_language_code == self.target_language_code:
+            raise ValueError("Choose a different target language.")
+        return self
+
+
+class TranslationResult(StrictModel):
+    """A short warning description with reporting details kept out of model output."""
+
+    translated_text: Text = Field(max_length=240, repr=False)
+    target_language_code: TranslationCode
+
+    @field_validator("translated_text")
+    @classmethod
+    def plain_description(cls, value: str) -> str:
+        """Reject numbers, contact links, markup, and invisible direction overrides."""
+        allowed = " .,!?'-’।॥\u200c\u200d"
+        if any(
+            ch not in allowed and unicodedata.category(ch)[0] not in ("L", "M") for ch in value
+        ) or re.search(r"\.(?=\S)", value):
+            raise ValueError("Expected a plain description without contacts.")
+        return value
+
+    @model_validator(mode="after")
+    def requested_script(self) -> Self:
+        """Do not display an untranslated answer under a different language label."""
+        if not has_script(self.translated_text, TRANSLATION_SCRIPTS[self.target_language_code]):
+            raise ValueError("Wrong script for the requested language.")
+        return self
 
 
 class SpeechRequest(StrictModel):

@@ -9,20 +9,23 @@ from app.i18n import catalogue
 from app.languages import VOICES as VOICES
 from app.languages import Language as Language
 from app.models.schemas import ScamCategory
+from app.prompts.scenarios import ScenarioId
 
 Mode = Literal["shield", "drill", "honeypot"]
 SMS = (
     "Your bank KYC expires today. Your account will be frozen in 30 minutes. "
     "Verify your details at https://kyc-check.example/update"
 )
-UPI_REPLY = catalogue("English")["sample_reply"]
+UPI_REPLY = catalogue("English")["sample_reply_upi_collect"]
 SCAMMER = (
     "This is Example Bank. Pay the verification fee immediately to helpdesk@sample "
     "or your account will be blocked. Visit https://pay.example/verify"
 )
 
 
-def preview_transport(mode: Mode, language: Language) -> httpx.MockTransport:
+def preview_transport(
+    mode: Mode, language: Language, *, scenario: ScenarioId | None = None
+) -> httpx.MockTransport:
     """Exercise the usual model validation and scoring with isolated sample responses."""
 
     sample = catalogue(language)
@@ -60,7 +63,9 @@ def preview_transport(mode: Mode, language: Language) -> httpx.MockTransport:
                 }
             )
         elif mode == "drill":
-            text = json.dumps({"reply": sample["sample_caller"], "tactics": ["Urgency"]})
+            text = json.dumps(
+                {"reply": sample[f"sample_caller_{scenario}"], "tactics": ["Urgency"]}
+            )
         elif body["response_format"]["json_schema"]["name"] == "_DraftChoice":
             text = json.dumps({"delay_index": 0, "follow_up_index": 0})
         else:

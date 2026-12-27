@@ -1,4 +1,4 @@
-// Shape Indic scripts with the browser's text engine. This component gets only catalogue text.
+// The caller supplies a stock warning and optional translated description, never case data.
 export default function ({ parentElement, data }) {
   const button = parentElement.querySelector("button");
   button.textContent = data.save;
@@ -22,9 +22,12 @@ export default function ({ parentElement, data }) {
     ctx.font = "bold 78px sans-serif";
     ctx.fillText(data.title, 80, 316, 920);
     let lines;
-    let size = 56;
+    let size = 58;
+    let lineHeight;
     do {
-      ctx.font = (size--) + "px sans-serif";
+      size -= 2;
+      ctx.font = size + "px sans-serif";
+      lineHeight = Math.ceil(size * 1.48);
       lines = [""];
       for (const word of data.tip.split(/\s+/)) {
         const last = lines.length - 1;
@@ -32,8 +35,10 @@ export default function ({ parentElement, data }) {
         if (lines[last] && ctx.measureText(next).width > 910) lines.push(word);
         else lines[last] = next;
       }
-    } while (lines.length > 5 && size > 28);
-    lines.forEach((line, i) => ctx.fillText(line, 80, 444 + i * 83, 920));
+    } while (lines.length * lineHeight > 470 && size > 22);
+    // Reserve a separate footer even on devices with wider fallback fonts.
+    lineHeight = Math.min(lineHeight, 470 / lines.length);
+    lines.forEach((line, i) => ctx.fillText(line, 80, 383 + (i + .75) * lineHeight, 920));
     ctx.fillStyle = "#ffc09c";
     ctx.fillRect(80, 876, 920, 3);
     ctx.font = "bold 48px sans-serif";

@@ -18,10 +18,12 @@ from PIL import Image
 from streamlit.testing.v1 import AppTest
 
 from app.config import Settings
+from app.core.privacy import mask_text
 from app.core.telemetry import measure, observe
 from app.i18n import catalogue, tabs
 from app.languages import LANGUAGES, VOICES, display_name
 from app.models.schemas import TelemetryMetric
+from app.prompts.scenarios import ScenarioId
 from app.samples import SMS, Language, Mode, preview_transport
 from app.ui_session import Workspace
 from tests.fakes import wav_bytes
@@ -311,7 +313,9 @@ def test_senior_mode_practice_and_language_switching() -> None:
     app = _app()
     state = app.session_state
     app.toggle(key="senior").set_value(True).run()
-    assert state.source == "Voice note" and state.audio_source == "Record"
+    assert not state.get("senior_source") and not app.get("audio_input")
+    app.button(key="record_voice").click().run()
+    assert state.senior_source == "Voice note" and state.audio_source == "Record"
     assert not state.recording and state.work.activity.calls == 0
     app.button(key="sample_shield").click().run()
     components = {e.key: json.loads(e.proto.json) for e in app.get("bidi_component")}
@@ -344,7 +348,9 @@ def test_senior_playback_only_once_on_the_active_tab(monkeypatch: pytest.MonkeyP
     async def endpoint(_: object, request: httpx.Request) -> httpx.Response:
         if request.url.path == "/text-to-speech":
             return httpx.Response(200, json={"audios": [b64encode(wav_bytes()).decode("ascii")]})
-        return await preview_transport(mode, "English").handle_async_request(request)
+        return await preview_transport(mode, "English", scenario="kyc_urgent").handle_async_request(
+            request
+        )
 
     monkeypatch.setenv("SARVAM_API_KEY_LLM", "test-llm")
     monkeypatch.setenv("SARVAM_API_KEY_VOICE", "test-voice")
@@ -383,7 +389,7 @@ def test_loading_sample_clears_custom_result_in_other_languages(
     _approve(app)
     assert state.work.shield("English").can_contribute
     app.toggle(key="senior").set_value(True).run()
-    assert state.source == "Message" and app.text_area(key="sms").value == original
+    assert state.senior_source == "Message" and app.text_area(key="sms").value == original
     language = "Kannada"
     app.selectbox(key="language").select(language).run()
     app.button(key="sample_shield").click().run()
@@ -661,3 +667,177 @@ def test_operator_panel_rechecks_identity_without_exposing_shared_metrics(
     app.user["sub"] = "someone-else"
     app.run()
     assert not app.exception and not app.sidebar.json and not app.sidebar.get("progress")
+
+
+def test_senior_choices_are_local_and_change_type_cancels_consent() -> None:
+    """The recorder only mounts on request and speech prompts omit the user's text."""
+    app = _app()
+    app.toggle(key="senior").set_value(True).run()
+    state = app.session_state
+    actions = ("check_message", "upload_screenshot", "record_voice")
+    for language in LANGUAGES:
+        app.selectbox(key="language").select(language).run()
+        assert not app.exception and not app.text_area and not app.file_uploader
+        assert not app.get("audio_input") and not app.segmented_control
+        prompt = next(item for item in app.get("bidi_component") if item.key == "listen_choices")
+        spoken = json.loads(prompt.proto.json)
+        assert spoken["lang"] == VOICES[language]
+        for key in actions:
+            assert app.button(key=key).label == catalogue(language)[key]
+            assert catalogue(language)[key] in spoken["text"]
+    app.button(key="check_message").click().run()
+    app.text_area(key="sms").set_value("Do not read this personal message").run()
+    app.button(key="analyze").click().run()
+    assert "pending" in state
+    assert not any("personal message" in c.proto.json for c in app.get("bidi_component"))
+    app.button(key="change_type").click().run()
+    assert "pending" not in state and "sms" not in state
+    app.button(key="upload_screenshot").click().run()
+    assert app.file_uploader(key="document") and not app.text_area
+    app.button(key="change_type").click().run()
+    app.button(key="record_voice").click().run()
+    assert state.audio_source == "Record" and not state.recording
+    app.radio(key="audio_source").set_value("Upload").run()
+    assert app.file_uploader(key="voice") and not app.get("audio_input")
+    app.sidebar.button[0].click().run()
+    assert not app.exception and app.button(key="check_message")
+    assert not state.work.activity.calls and not Settings().usage_db.exists()
+
+
+def test_drill_sample_stays_on_selected_scenario_and_preserves_other_drills() -> None:
+    app = _app()
+    work = app.session_state.work
+    for scenario in ("job_scam", "digital_arrest", "kyc_urgent", "upi_collect"):
+        app.selectbox(key="scenario").select(scenario).run()
+        assert not app.button(key="sample_drill").disabled
+        app.button(key="sample_drill").click().run()
+        assert not app.exception and not app.error
+        assert app.selectbox(key="scenario").value == scenario
+        assert app.button(key="sample_drill").disabled
+        assert "learner" not in {e.key for e in app.chat_input}
+        session = work.training("English", scenario).drill
+        assert session.scenario == scenario and session.turn_count == 1
+        assert session.history[0].user.message == catalogue("English")["sample_reply_" + scenario]
+    app.button(key="new_drill").click().run()
+    assert work.training("English", "upi_collect").drill.turn_count == 0
+    assert work.training("English", "job_scam").drill.turn_count == 1
+    assert app.chat_input(key="learner") and not work.activity.calls
+
+
+def test_shield_drill_handoff_uses_selected_sample_even_with_live_keys(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[httpx.Request] = []
+
+    async def endpoint(_: object, request: httpx.Request) -> httpx.Response:
+        mode: Mode = "shield" if len(calls) < 2 else "drill"
+        calls.append(request)
+        return await preview_transport(mode, "English", scenario="kyc_urgent").handle_async_request(
+            request
+        )
+
+    monkeypatch.setenv("SARVAM_API_KEY_LLM", "test-llm")
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", endpoint)
+    app = _app()
+    app.button(key="sample_shield").click().run()
+    app.button(key="practice").click().run()
+    app.button(key="sample_drill").click().run()
+    training = app.session_state.work.training("English", "kyc_urgent")
+    assert not app.exception and training.sample and not training.preview
+    assert app.session_state.scenario == "kyc_urgent"
+    payload = json.loads(json.loads(calls[2].content)["state"])
+    assert payload["scenario"] == "kyc_urgent"
+    assert payload["learner_reply"] == catalogue("English")["sample_reply_kyc_urgent"]
+    assert "learner" not in {e.key for e in app.chat_input}
+    app.button(key="new_drill").click().run()
+    app.chat_input(key="learner").set_value("I refuse").run()
+    _approve(app)
+    assert app.button(key="sample_drill").disabled and not app.exception
+
+
+def test_family_translation_is_opt_in_private_and_bound_to_the_current_result(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[httpx.Request] = []
+    translated = "ನಕಲಿ ಸಂದೇಶವು ಖಾತೆ ಮುಚ್ಚುವ ಬೆದರಿಕೆ ಹಾಕಬಹುದು."
+
+    async def endpoint(_: object, request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        if request.url.path == "/translate":
+            return httpx.Response(
+                200, json={"source_language_code": "en-IN", "translated_text": translated}
+            )
+        return await preview_transport("shield", "English").handle_async_request(request)
+
+    monkeypatch.setenv("SARVAM_API_KEY_LLM", "test-llm")
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", endpoint)
+    app = _app()
+    app.text_area(key="sms").set_value("Private message, never translate me. OTP 654321").run()
+    app.button(key="analyze").click().run()
+    _approve(app)
+    work = app.session_state.work
+    view = work.shield("English")
+    initial = view.shield
+    assert initial and view.can_contribute
+    app.selectbox(key="family_target_en-IN").select("kn-IN").run()
+    assert len(calls) == 2 and not app.exception
+    app.button(key="translate_warning").click().run()
+    assert len(calls) == 3 and calls[-1].url.path == "/translate"
+    assert json.loads(calls[-1].content)["input"] == catalogue("English")["alert_kyc_phishing"]
+    assert b"654321" not in calls[-1].content and b"Private message" not in calls[-1].content
+    assert (
+        view.shield is initial and view.can_contribute and app.session_state.language == "English"
+    )
+    assert work.activity.calls == work.budget.counters.spent() == 3
+    assert work.activity.recent[0].name == "sarvam-translate:v1"
+    assert not app.exception and not app.error
+    url = app.get("link_button")[0].proto.url
+    message = parse_qs(urlsplit(url).query)["text"][0]
+    image = json.loads(
+        next(c for c in app.get("bidi_component") if c.key == "save_warning").proto.json
+    )
+    assert translated in image["tip"] and image["tip"] in message
+    assert catalogue("Kannada")["tip_kyc_phishing"] in message
+    assert "1930" in message and "cybercrime.gov.in" in message and "Private message" not in message
+    app.selectbox(key="family_target_en-IN").select("ta-IN").run()
+    assert (
+        translated not in parse_qs(urlsplit(app.get("link_button")[0].proto.url).query)["text"][0]
+    )
+    app.text_area(key="sms").set_value("Different text").run()
+    assert not app.get("link_button") and not work.shield("English").translation
+    assert len(calls) == 3
+
+
+def test_translation_failure_keeps_the_original_sample_shareable() -> None:
+    app = _app()
+    app.button(key="sample_shield").click().run()
+    original = app.get("link_button")[0].proto.url
+    view = app.session_state.work.shield("English")
+    app.selectbox(key="family_target_en-IN").select("pa-IN").run()
+    app.button(key="translate_warning").click().run()
+    assert view.translation_error == "translate_error" and not view.translation
+    assert app.warning and not app.error and not app.exception
+    assert view.preview and view.shield and app.get("link_button")[0].proto.url == original
+    app.selectbox(key="family_target_en-IN").select("hi-IN").run()
+    assert not view.translation_error and not app.warning
+    assert not app.session_state.work.activity.calls
+
+
+@pytest.mark.parametrize("scenario", get_args(ScenarioId))
+@pytest.mark.parametrize("language", LANGUAGES)
+async def test_every_drill_sample_matches_its_scenario(
+    language: Language, scenario: ScenarioId
+) -> None:
+    config = Settings()
+    work = Workspace(config)
+    view = work.training(language, scenario)
+    await work.run("drill", view, config)
+    assert view.preview and view.sample and view.drill and view.last_turn
+    (exchange,) = view.drill.history
+    labels = catalogue(language)
+    assert exchange.user.message == mask_text(labels["sample_reply_" + scenario])
+    assert exchange.assistant.message.endswith(labels["sample_caller_" + scenario])
+    assert exchange.safe_actions == ("refused", "verified") and not exchange.mistakes
+    with pytest.raises(ValueError):
+        await work.run("drill", view, config, "A real reply")
+    assert view.drill.turn_count == 1

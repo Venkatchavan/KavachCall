@@ -37,7 +37,7 @@ For your own input, review the masked text or the file disclosure, then choose
 | Tab | Sample | What to look for |
 | --- | --- | --- |
 | **Shield** | A bank KYC deadline | A risk estimate, warning signs and a two-sentence explanation |
-| **Drill** | An OLX buyer's UPI collect request | A practice refusal, the caller's tactics and a Family Safe-Word Card |
+| **Drill** | Your selected scenario, from a parcel threat to a fake job offer | A matching refusal, the caller's tactics and a Family Safe-Word Card |
 | **Honeypot** | A fake bank asking for a fee | An unsent draft, the extracted UPI ID and link, and a downloadable report |
 
 ### Choose a language or listen
@@ -57,10 +57,18 @@ the pressure tactic in two sentences.
 The live wording can vary. The risk score describes one message. It cannot verify
 the sender or establish the model's overall accuracy.
 
-**Senior mode** enlarges text and controls. On an empty form it opens the voice
-recorder. Tap the microphone to record and grant permission if prompted. **Listen**
-uses an available browser voice for instructions, practice openings and fixed
-safety tips. Voice availability and automatic playback depend on the device.
+**Senior mode** starts an empty Shield check with three large choices.
+Pick **Check a message**, **Upload a screenshot** (also accepts PDFs) or
+**Record a voice note**. Tap the microphone to start recording, or choose
+**Upload** for an existing clip. **Choose another type** clears the current
+input and any pending review. Switching on Senior mode preserves an existing
+personal input. **Listen** reads the choices, next step or safety tip with an
+available browser voice. Your submission stays out of these spoken instructions.
+
+**Try a family translation.** Run the Shield sample in English, open **Family
+warning card**, choose **Kannada** under **Family language** and press
+**Translate warning**. Check the card before sharing. The app stays in English.
+The [family card](#family-warning-cards) also supports Marathi, Punjabi and Odia.
 
 ### Live results and sample previews
 
@@ -110,7 +118,7 @@ instance, run `.venv/bin/python -m streamlit run app/ui.py --server.port 8502`.
 
 ## ⚙️ Configure Sarvam
 
-### Five Sarvam products
+### Six Sarvam products
 
 | Product | Used by | Role | Environment variable |
 | --- | --- | --- | --- |
@@ -119,6 +127,7 @@ instance, run `.venv/bin/python -m streamlit run app/ui.py --server.port 8502`.
 | `saaras:v4`[^5] | Shield, Drill | Voice transcription and language detection | `SARVAM_API_KEY_VOICE` |
 | `bulbul:v4-flash`[^6] | Shield, Drill | Spoken warnings and practice replies | `SARVAM_API_KEY_VOICE` |
 | Document AI Parse[^7] | Shield | Text extraction from screenshots and PDFs | `SARVAM_API_KEY_DOC` |
+| `sarvam-translate:v1`[^14] | Shield family cards | Optional translation of the standard scam description | `SARVAM_API_KEY_LLM` |
 
 ### Local settings
 
@@ -274,6 +283,8 @@ The public sidebar shows only the current session's requests and cache activity.
 
 One app credit covers one POST attempt, including a retry or failure. For example,
 an uncached text check normally uses two credits, plus one for live speech.
+Translating a family warning is a separate action that normally costs one
+additional app credit on a cache miss, including when started from a sample.
 If a mixed-language warning or drill reply fails validation, Kavach can make
 one additional generation request. Only validated text reaches the voice service.
 Document status and result GETs use only the minute allowance. Cache hits, mock
@@ -321,13 +332,15 @@ flowchart TB
 
     analyse --> warning(["Risk and family warning"])
     warning -->|Category and language| drill
+    warning -->|Optional, standard description only| translation["Sarvam Translate"]
+    translation --> card(["Review family card and choose whether to share"])
     practise --> score(["Score and safe-word card"])
     extract --> report(["Draft and incident report"])
 
     classDef module fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#1e3a5f
     classDef result fill:#dcfce7,stroke:#16a34a,stroke-width:2px,color:#14532d
     class shield,drill,honeypot module
-    class warning,score,report result
+    class warning,card,score,report result
 ```
 
 ### Shield
@@ -346,10 +359,24 @@ signs in parallel. Bulbul can read the validated explanation aloud.
   less.[^5] The upload limit is 15 MiB. Supported extensions include WAV, MP3,
   OGG, Opus, M4A, WebM and FLAC.
 
-After a warning, open **Family warning card** to review the advice. **Share on
-WhatsApp** opens a text draft. You choose the recipient and send it yourself.[^13]
-**Save image** creates a 1080 × 1080 PNG in your browser. Both use fixed advice
-for the category and language, with no message, personal details or uploaded files.
+### Family warning cards
+
+After a warning, open **Family warning card**. The original card works offline.
+The family language menu offers English, Kannada, Hindi, Telugu, Tamil, Malayalam,
+Gujarati, Bengali, Marathi, Punjabi and Odia. The last three apply only to cards.
+Selecting a different language reveals **Translate warning**. Only pressing it
+requests a translation. The sidebar records the call as `sarvam-translate:v1`.
+
+Kavach sends a [prepared description](app/family.py) for the scam category, using
+the native language for mixed-language inputs. The message, files, transcript,
+model explanation and contact details stay out of this request. Kavach checks
+the returned text and script, then adds local safety guidance and the fixed
+reporting contacts. If translation fails, the original card remains available.
+Check the wording and language before sharing. Translation can make mistakes.
+
+**Share on WhatsApp** opens a text draft. You choose the recipient and send
+it yourself.[^13] **Save image** creates a 1080 × 1080 PNG in your browser.
+Both use the same warning shown in the preview.
 
 ### Regional scam trends
 
@@ -369,6 +396,10 @@ your location. Samples and cached classifications are excluded.
 [Drill](app/modules/drill.py) offers [four scenarios](app/prompts/scenarios.py)
 covering digital arrest, a UPI collect request, urgent KYC and a recruiter asking
 for an advance fee. Use invented details.
+**Try Sample** uses the current scenario and language for both the example
+refusal and the practice caller. The example score belongs to that scripted
+reply. Choose **New drill** to try your own. An active conversation disables
+its own sample button and keeps its history when you switch scenarios.
 One learner reply and one practice response count as a turn. The drill ends after
 six turns or when the learner says they will hang up, block or report the caller.
 
@@ -434,8 +465,9 @@ make check   # Ruff lint and formatting checks, then strict mypy
 
 Run pytest directly with `.venv/bin/python -m pytest -q`. To check just the
 Streamlit interface, use `.venv/bin/python -m pytest -q tests/test_ui.py`.
-The suite checks Cloud startup in an isolated interpreter, all 15 language
-choices, file conversion, voice routing, card contents, regional privacy and
+The suite checks Cloud startup in an isolated interpreter, all 60 combinations
+of language and drill scenario, Senior mode choices, [family translation](tests/test_family.py),
+file conversion, voice routing, card contents, regional privacy and
 concurrent requests against the same daily limit. Security tests cover encrypted
 database migration, missing secrets, denied operator access, code reuse,
 concurrent sign-ins, expiry and sign-out. Privacy
@@ -516,3 +548,4 @@ legitimate messages for each language and input type.
 [^11]: Sarvam AI. [API pricing](https://www.sarvam.ai/api-pricing).
 [^12]: Sarvam AI. [Document AI languages, formats and limits](https://docs.sarvam.ai/doc-ai/api/document-intelligence/languages-formats-limits).
 [^13]: WhatsApp. [How to use click to chat](https://faq.whatsapp.com/5913398998672934).
+[^14]: Sarvam AI. [Translate text](https://docs.sarvam.ai/api-reference/text/translate-text) and [supported language codes](https://docs.sarvam.ai/api/getting-started/supported-languages).

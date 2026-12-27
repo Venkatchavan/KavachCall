@@ -21,6 +21,7 @@ Language = Literal[
     "Bengali + English",
 ]
 VoiceCode = Literal["en-IN", "kn-IN", "hi-IN", "te-IN", "ta-IN", "ml-IN", "gu-IN", "bn-IN"]
+TranslationCode = Literal[VoiceCode, "mr-IN", "pa-IN", "od-IN"]
 LANGUAGES: tuple[Language, ...] = get_args(Language)
 MIXES: dict[Language, Language] = {
     "Kanglish": "Kannada",
@@ -55,6 +56,12 @@ VOICES = {lang: CODES[MIXES.get(lang, lang)] for lang in LANGUAGES}
 OUTPUT_LANGUAGES = {(voice, lang in MIXES): lang for lang, voice in VOICES.items()}
 _BASE_SCRIPTS = {**{name: name for name in CODES}, "English": "Latin", "Hindi": "Devanagari"}
 SCRIPTS = {lang: _BASE_SCRIPTS[MIXES.get(lang, lang)] for lang in LANGUAGES}
+TRANSLATION_SCRIPTS: dict[TranslationCode, str] = {
+    **{code: SCRIPTS[lang] for lang, code in CODES.items()},
+    "mr-IN": "Devanagari",
+    "pa-IN": "Gurmukhi",
+    "od-IN": "Oriya",  # Unicode character names use the historical script name.
+}
 
 # Give the model an instruction in the target script even when the input is in English.
 MIX_INSTRUCTIONS: dict[Language, str] = {

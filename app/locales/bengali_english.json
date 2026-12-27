@@ -12,11 +12,11 @@
   "tip_digital_arrest": "Arrest করার হুমকি দিলে বা টাকা চাইলে call কাটুন। Official number থেকে যাচাই করুন।",
   "tip_job_scam": "Recruiter টাকা চাইলে থামুন। Company র সঙ্গে সরাসরি offer verify করুন।",
   "voice_help": "Message record করে Check করুন। Personal details বলবেন না।",
-  "sample_reply": "টাকা পেতে collect request মানব না। Bank app এ নিজেই check করব।",
+  "sample_reply_upi_collect": "টাকা পেতে collect request মানব না। Bank app এ নিজেই check করব।",
   "flag_freeze": "Account freeze করার হুমকি",
   "flag_link": "Bank details চাওয়া link",
   "sample_warning": "কম time দিয়ে তাড়া করে bank details চাইছে। Link না খুলে সরাসরি bank এ check করুন।",
-  "sample_caller": "এত time লাগলে আজ আর pickup হবে না!",
+  "sample_caller_upi_collect": "এত time লাগলে আজ আর pickup হবে না!",
   "practice_label": "শুধু practice।",
   "family_card": "Family র গোপন শব্দ\nপরিবারের সঙ্গে একটি private word বেছে নিন। এখানে লিখবেন না। Emergency call এলে saved number এ ফিরতি call করুন। সেই word জিজ্ঞাসা করে ঘটনা verify করুন। OTP বা PIN বলবেন না।",
   "opening_job_scam": "আজই fee না দিলে job offer চলে যাবে বলছেন recruiter। কী করবেন?",
@@ -44,5 +44,11 @@
   "tech_novice_auntie_delay_2": "Payment screen খুঁজতে গিয়ে অন্য জায়গায় চলে এসেছি।",
   "tech_novice_auntie_follow_0": "একটু wait করবেন?",
   "tech_novice_auntie_follow_1": "কোন screen এ ছিলাম?",
-  "tech_novice_auntie_follow_2": "একটু slow চলি?"
+  "tech_novice_auntie_follow_2": "একটু slow চলি?",
+  "sample_reply_job_scam": "Job এর জন্য fee দেব না। Company তে সরাসরি check করব।",
+  "sample_caller_job_scam": "আজই hiring শেষ, team অপেক্ষা করছে।",
+  "sample_reply_digital_arrest": "Parcel নিয়ে phone এ কথা বলব না। Police এর কাছে নিজেই check করব।",
+  "sample_caller_digital_arrest": "Parcel case এর review আজই হবে।",
+  "sample_reply_kyc_urgent": "Code share করব না। Bank এ সরাসরি check করব।",
+  "sample_caller_kyc_urgent": "Bank branch এখনই বন্ধ হবে।"
 }

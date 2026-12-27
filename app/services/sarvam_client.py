@@ -37,6 +37,8 @@ from app.models.schemas import (
     StrictModel,
     TranscriptionRequest,
     TranscriptionResult,
+    TranslationRequest,
+    TranslationResult,
 )
 from app.services import _responses as wire
 
@@ -55,6 +57,7 @@ _CHAT = _Endpoint("sarvam-105b", "/v2/chat/completions")
 _PRISM = _Endpoint("sarvam-prism", "/v2/systemone")
 _STT = _Endpoint("saaras:v4", "/speech-to-text")
 _TTS = _Endpoint("bulbul:v4-flash", "/text-to-speech")
+_TRANSLATE = _Endpoint("sarvam-translate:v1", "/translate")
 _PARSE = _Endpoint("document-ai", "/doc-ai/v1/job/parse")
 _STATUS = _Endpoint("document-ai", "/doc-ai/v1/job/{job_id}/status")
 _RESULTS = _Endpoint("document-ai", "/doc-ai/v1/job/{job_id}/results")
@@ -188,7 +191,7 @@ class SarvamClient:
 
     def _api_key(self, product: Product) -> str:
         """Resolve a key only for the requested product."""
-        if product in ("sarvam-105b", "sarvam-prism"):
+        if product in ("sarvam-105b", "sarvam-prism", "sarvam-translate:v1"):
             key, name = self._settings.sarvam_api_key_llm, "SARVAM_API_KEY_LLM"
         elif product in ("saaras:v4", "bulbul:v4-flash"):
             key, name = self._settings.sarvam_api_key_voice, "SARVAM_API_KEY_VOICE"
@@ -295,6 +298,9 @@ class SarvamClient:
                 metric.output_tokens = result.usage.output_tokens
             elif isinstance(result, wire.Transcript):
                 metric.output_characters = len(result.transcript)
+            elif isinstance(result, wire.Translation) and payload is not None:
+                metric.input_characters = len(str(payload["input"]))
+                metric.output_characters = len(result.translated_text)
             elif isinstance(result, wire.Synthesis) and payload is not None:
                 metric.input_characters = len(str(payload["text"]))
             elif isinstance(result, wire.Job) and result.status not in ("pending", "running"):
@@ -452,6 +458,24 @@ class SarvamClient:
         if not cache:
             return await create()
         return await self._cached(_STT, request, TranscriptionResult, create)
+
+    async def translate(self, request: TranslationRequest) -> TranslationResult:
+        """Translate a warning, caching by model, text and both language codes."""
+
+        async def create() -> TranslationResult:
+            data = {"model": _TRANSLATE.product, "mode": "formal", **request.model_dump()}
+            reply = await self._request(_TRANSLATE, wire.Translation, payload=data)
+            if reply.source_language_code != request.source_language_code:
+                raise SarvamError(_TRANSLATE.product, "Unexpected translation language.")
+            try:
+                return TranslationResult(
+                    translated_text=reply.translated_text.strip(),
+                    target_language_code=request.target_language_code,
+                )
+            except ValidationError:
+                raise SarvamError(_TRANSLATE.product, "Invalid warning translation.") from None
+
+        return await self._cached(_TRANSLATE, request, TranslationResult, create)
 
     async def text_to_speech(self, request: SpeechRequest) -> SpeechResult:
         """Synthesize a WAV with Bulbul v4 Flash or return marked offline silence.

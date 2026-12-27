@@ -12,11 +12,11 @@
   "tip_digital_arrest": "Arrest ഭീഷണിയോ പണം ചോദിക്കലോ ഉണ്ടായാൽ call നിർത്തുക. Official number വഴി പരിശോധിക്കുക.",
   "tip_job_scam": "Recruiter പണം ചോദിച്ചാൽ നിർത്തുക. Company യുമായി നേരിട്ട് offer verify ചെയ്യുക.",
   "voice_help": "Message record ചെയ്ത ശേഷം Check ചെയ്യുക. Personal details പറയരുത്.",
-  "sample_reply": "പണം കിട്ടാൻ collect request അംഗീകരിക്കില്ല. Bank app ൽ ഞാൻ തന്നെ check ചെയ്യും.",
+  "sample_reply_upi_collect": "പണം കിട്ടാൻ collect request അംഗീകരിക്കില്ല. Bank app ൽ ഞാൻ തന്നെ check ചെയ്യും.",
   "flag_freeze": "Account freeze ചെയ്യുമെന്ന ഭീഷണി",
   "flag_link": "Bank details ചോദിക്കുന്ന link",
   "sample_warning": "കുറച്ച് സമയം നൽകി bank details ചോദിക്കുന്നു. Link തുറക്കാതെ bank ൽ നേരിട്ട് check ചെയ്യുക.",
-  "sample_caller": "ഇത്രയും time എടുത്താൽ ഇന്ന് pickup നടക്കില്ലല്ലോ!",
+  "sample_caller_upi_collect": "ഇത്രയും time എടുത്താൽ ഇന്ന് pickup നടക്കില്ലല്ലോ!",
   "practice_label": "Practice മാത്രം.",
   "family_card": "Family രഹസ്യവാക്ക്\nകുടുംബത്തോടൊപ്പം ഒരു private word തീരുമാനിക്കുക. ഇവിടെ എഴുതരുത്. Emergency call വന്നാൽ saved number ൽ തിരിച്ചു വിളിക്കുക. ആ word ചോദിച്ച് വിവരം verify ചെയ്യുക. OTP യോ PIN ഓ പറയരുത്.",
   "opening_job_scam": "ഇന്ന് fee അടച്ചില്ലെങ്കിൽ job offer പോകുമെന്ന് recruiter പറയുന്നു. എന്തു ചെയ്യും?",
@@ -44,5 +44,11 @@
   "tech_novice_auntie_delay_2": "Payment screen നോക്കി വേറെ എവിടെയോ എത്തി.",
   "tech_novice_auntie_follow_0": "ഒന്നു wait ചെയ്യാമോ?",
   "tech_novice_auntie_follow_1": "ഞാൻ ഏത് screen ലായിരുന്നു?",
-  "tech_novice_auntie_follow_2": "കുറച്ച് slow ആയി പോകാമോ?"
+  "tech_novice_auntie_follow_2": "കുറച്ച് slow ആയി പോകാമോ?",
+  "sample_reply_job_scam": "Job ന് fee നൽകില്ല. Company യിൽ നേരിട്ട് check ചെയ്യും.",
+  "sample_caller_job_scam": "ഇന്ന് hiring അവസാനിക്കും, team കാത്തിരിക്കുകയാണ്.",
+  "sample_reply_digital_arrest": "Parcel നെക്കുറിച്ച് phone ൽ സംസാരിക്കില്ല. Police നോട് നേരിട്ട് check ചെയ്യും.",
+  "sample_caller_digital_arrest": "Parcel case ഇന്ന് review ചെയ്യും.",
+  "sample_reply_kyc_urgent": "Code share ചെയ്യില്ല. Bank ൽ നേരിട്ട് check ചെയ്യും.",
+  "sample_caller_kyc_urgent": "Bank branch ഉടൻ close ആകും."
 }

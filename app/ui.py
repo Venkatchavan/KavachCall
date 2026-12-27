@@ -19,12 +19,12 @@ if __name__ == "__main__":
     if project_root not in sys.path:
         sys.path.insert(0, project_root)
 
-from app.community import PRACTICE, Warning, contribute, dashboard, listen, share_card
+from app.community import PRACTICE, contribute, dashboard, listen, share_card
 from app.config import Settings
 from app.core.security import Event, authenticate_operator, operator_metrics, record
 from app.core.usage import LimitReached, SessionBudget
 from app.i18n import catalogue, tabs, translate
-from app.languages import LANGUAGES, display_name
+from app.languages import LANGUAGES, TranslationCode, display_name
 from app.models.schemas import DocumentRequest, TranscriptionRequest
 from app.modules.drill import MAX_TURNS, evaluate_session
 from app.modules.shield import ShieldInputError
@@ -38,6 +38,11 @@ from app.visuals import stylesheet
 
 S = st.session_state
 SCENARIOS: list[ScenarioId] = ["upi_collect", "digital_arrest", "kyc_urgent", "job_scam"]
+SOURCES = {
+    "Message": "check_message",
+    "Image or PDF": "upload_screenshot",
+    "Voice note": "record_voice",
+}
 PROGRESS: dict[Mode, str] = {"shield": "checking", "drill": "assessing", "honeypot": "extracting"}
 
 
@@ -93,6 +98,10 @@ def _masthead() -> None:
 
 def _intro() -> None:
     """Use a single page heading, reflecting the active tool and selected language."""
+    if S.senior and S.get("modes", t("shield")) == t("shield"):
+        heading = SOURCES.get(S.get("senior_source", ""), "received")
+        st.html(f'<h1 class="senior-heading">{escape(t(heading))}</h1>')
+        return
     title, description = {
         t("drill"): ("drill_title", "drill_help"),
         t("honeypot"): ("counter_title", "counter_help"),
@@ -121,18 +130,31 @@ def _practice(scenario: ScenarioId) -> None:
 
 
 def _senior_changed() -> None:
-    """Default to recording on an empty form, preserving an existing check."""
+    """Start with a choice on an empty form. Preserve a check already in progress."""
     _dismiss()
-    if S.get("sms") or S.get("document") or S.get("recording") or S.get("voice"):
-        return
     if S.senior:
-        S.before_senior = S.get("source", "Message")
-        S.source = "Voice note"
-        S.audio_source = "Record"
+        filled = S.get("sms") or any(S.get(key) for key in ("document", "recording", "voice"))
+        if S.get("sms") == SMS and S.work.shield(S.language).sample:
+            _reset("shield")
+            filled = False
+        # The segmented control is unmounted in Senior mode. Streamlit will
+        # remove its widget key, so keep the active choice independently.
+        S.senior_source = S.get("source") if filled else None
         S.modes = t("shield")
     else:
-        S.source = S.pop("before_senior", "Message")
+        S.source = S.pop("senior_source", None) or "Message"
+
+
+def _source() -> str | None:
+    return S.get("senior_source" if S.senior else "source")
+
+
+def _choose_source(source: str | None) -> None:
+    """Open just the requested input, or return to the three choices."""
     _reset("shield")
+    S.senior_source = source
+    if source == "Voice note":
+        S.audio_source = "Record"
 
 
 def _language_changed() -> None:
@@ -156,8 +178,23 @@ def _workers() -> ThreadPoolExecutor:
     return ThreadPoolExecutor(max_workers=8, thread_name_prefix="kavach")
 
 
-def _worker(work: Workspace, mode: Mode, view: View, config: Settings, value: Input | None) -> None:
+def _worker(
+    work: Workspace,
+    mode: Mode,
+    view: View,
+    config: Settings,
+    value: Input | None,
+    target: TranslationCode | None,
+) -> None:
     """Run the callback in its own event loop without blocking the Streamlit script."""
+    if target is not None:
+        try:
+            asyncio.run(work.translate_warning(view, config, target))
+        except LimitReached as exc:
+            view.translation_error = exc.reason
+        except (SarvamError, ValueError, TimeoutError):
+            view.translation_error = "translate_error"
+        return
     try:
         asyncio.run(work.run(mode, view, config, value))
     except LimitReached as exc:
@@ -182,9 +219,9 @@ def _upload(file: UploadedFile | None, *, audio: bool) -> DocumentRequest | Tran
 
 def _read_input(mode: Mode) -> Input:
     if mode == "shield":
-        if S.source == "Image or PDF":
+        if _source() == "Image or PDF":
             return _upload(S.document, audio=False)
-        if S.source == "Voice note":
+        if _source() == "Voice note":
             return _upload(S.recording if S.audio_source == "Record" else S.voice, audio=True)
         text = S.sms
     elif mode == "drill":
@@ -209,6 +246,10 @@ def _finish() -> None:
     job: Future[None] = S.pop("job")
     view: View = S.pop("working_view")
     mode: Mode = S.pop("working_mode")
+    if S.pop("translating", False):
+        if job.exception():
+            view.translation_error = "translate_error"
+        return
     if job.exception():
         view.error = t("retry")
     elif S.senior and S.modes == t(mode) and not (view.error or view.limit or view.preview):
@@ -230,11 +271,10 @@ def _submit(mode: Mode, sample: bool = False) -> None:
         return
     _dismiss()
     if sample and mode == "shield":
-        if S.source != "Message" or S.get("sms") != SMS:
+        if _source() != "Message" or S.get("sms") != SMS:
             _reset("shield")
-        S.source, S.sms = "Message", SMS
-    elif sample and mode == "drill":
-        S.scenario = "upi_collect"
+        S["senior_source" if S.senior else "source"] = "Message"
+        S.sms = SMS
     view = _current_view(mode)
     view.limit = ""
     view.error = ""
@@ -246,7 +286,7 @@ def _submit(mode: Mode, sample: bool = False) -> None:
     except ValidationError:
         view.error = t("invalid")
     except ValueError:
-        view.error = t("missing") if mode == "shield" and S.source == "Message" else t("invalid")
+        view.error = t("missing") if mode == "shield" and _source() == "Message" else t("invalid")
 
 
 def _approve(token: str) -> None:
@@ -259,7 +299,16 @@ def _approve(token: str) -> None:
         _start(pending.mode, pending.view, pending.source)
 
 
-def _start(mode: Mode, view: View, value: Input | None) -> None:
+def _translate_warning(view: View, target: TranslationCode) -> None:
+    """Use a separate opt-in action so sample clicks never spend translation credits."""
+    if "job" not in S and view is _current_view("shield") and view.shield:
+        _dismiss()
+        _start("shield", view, None, target=target)
+
+
+def _start(
+    mode: Mode, view: View, value: Input | None, *, target: TranslationCode | None = None
+) -> None:
     """Run a reviewed input or a built-in example outside the UI thread."""
     try:
         config = Settings().model_copy(update={"mock_tts": S.mock})
@@ -269,8 +318,10 @@ def _start(mode: Mode, view: View, value: Input | None) -> None:
         return
     S.budget.configure(config)
     S.working_mode, S.working_view = mode, view
-    with st.spinner(t(PROGRESS[mode]), show_time=True):
-        S.job = _workers().submit(_worker, S.work, mode, view, config, value)
+    S.translating = target is not None
+    S.progress_label = "translate_warning" if S.translating else PROGRESS[mode]
+    with st.spinner(t(S.progress_label), show_time=True):
+        S.job = _workers().submit(_worker, S.work, mode, view, config, value, target)
         # Fast previews finish on this rerun. Slower jobs continue while widgets render.
         if wait([S.job], timeout=0.65).done:
             _finish()
@@ -517,37 +568,89 @@ def _audio(mode: Mode, data: bytes, silent: bool) -> None:
         st.audio(data, format="audio/wav", autoplay=S.get("play_once") == mode)
 
 
+def _senior_choices(busy: bool) -> None:
+    """Offer one direct action per medium before showing any input controls."""
+    with st.container(key="senior_choices"):
+        for column, (source, action) in zip(st.columns(3), SOURCES.items(), strict=True):
+            column.button(
+                t(action),
+                key=action,
+                width="stretch",
+                disabled=busy,
+                on_click=_choose_source,
+                args=(source,),
+            )
+    with st.container(key="choice_help"):
+        hear, sample = st.columns(2, gap="small")
+        with hear:
+            if S.modes == t("shield"):
+                prompt = ". ".join(t(action) for action in SOURCES.values())
+                listen(S.language, "choices", f"{t('received')} {prompt}.")
+        with sample:
+            _sample("shield")
+
+
+def _senior_input(view: View, busy: bool) -> None:
+    """Speak only instructions from the selected catalogue, never submitted content."""
+    st.button(
+        t("change_type"),
+        key="change_type",
+        icon=":material/arrow_back:",
+        on_click=_choose_source,
+        args=(None,),
+        disabled=busy,
+    )
+    if S.modes != t("shield") or busy or view.shield:
+        return
+    pending: Review | None = S.get("pending")
+    if pending and pending.view is view:
+        prompt = (
+            "review_send"
+            if S.senior_source == "Message"
+            else ("doc_notice" if S.senior_source == "Image or PDF" else "voice_notice")
+        )
+        help_text = f"{t(prompt)} {t('send_once')} / {t('cancel')}"
+    elif S.senior_source == "Voice note" and S.get("audio_source") == "Record":
+        help_text = t("voice_help")
+    else:
+        prompts = {"Message": "paste", "Image or PDF": "upload_doc", "Voice note": "clip"}
+        help_text = f"{t(prompts[S.senior_source])}. {t('analyze')}."
+    listen(S.language, "help", help_text)
+
+
 def _shield(work: Workspace) -> None:
     view = work.shield(S.language)
     busy = "job" in S
-    if (
-        S.senior
-        and S.get("source", "Voice note") == "Voice note"
-        and S.get("audio_source", "Record") == "Record"
-    ):
-        st.write(t("voice_help"))
-        if S.modes == t("shield"):
-            listen(S.language, "help", t("voice_help"))
-    left, right = st.columns([1.3, 1], gap="small")
+    if S.senior and not _source():
+        _senior_choices(busy)
+        return
+    left, right = (
+        (st.container(), None)
+        if S.senior and not view.shield
+        else st.columns([1.3, 1], gap="small")
+    )
     with left, st.container(border=True, key="input_card"):
-        st.segmented_control(
-            t("input"),
-            ["Message", "Image or PDF", "Voice note"],
-            format_func={
-                "Message": t("message"),
-                "Image or PDF": t("document"),
-                "Voice note": t("voice"),
-            }.__getitem__,
-            default="Voice note" if S.senior else "Message",
-            required=True,
-            key="source",
-            label_visibility="collapsed",
-            width="stretch",
-            disabled=busy,
-            on_change=_reset,
-            args=("shield",),
-        )
-        if S.source == "Message":
+        if S.senior:
+            _senior_input(view, busy)
+        else:
+            st.segmented_control(
+                t("input"),
+                list(SOURCES),
+                format_func={
+                    "Message": t("message"),
+                    "Image or PDF": t("document"),
+                    "Voice note": t("voice"),
+                }.__getitem__,
+                default="Message",
+                required=True,
+                key="source",
+                label_visibility="collapsed",
+                width="stretch",
+                disabled=busy,
+                on_change=_reset,
+                args=("shield",),
+            )
+        if _source() == "Message":
             st.text_area(
                 t("suspicious"),
                 key="sms",
@@ -559,7 +662,7 @@ def _shield(work: Workspace) -> None:
                 args=("shield",),
             )
             st.caption(t("privacy"))
-        elif S.source == "Image or PDF":
+        elif _source() == "Image or PDF":
             st.caption(t("upload_privacy"))
             st.file_uploader(
                 t("upload_doc"),
@@ -619,6 +722,8 @@ def _shield(work: Workspace) -> None:
                 _sample("shield")
         if view.error or (view.limit and not view.shield):
             _notice(view)
+    if right is None:
+        return
     with right, st.container(border=True, key="risk_card"):
         result = view.shield
         if not result:
@@ -652,7 +757,7 @@ def _shield(work: Workspace) -> None:
                 on_click=_practice,
                 args=(PRACTICE[result.category],),
             )
-            share_card(Warning(result.category, view.language))
+            share_card(view, _translate_warning, busy=busy)
             contribute(view, work.budget.counters, busy=busy)
 
 
@@ -684,7 +789,7 @@ def _drill(work: Workspace) -> None:
             listen(S.language, "opening", session.opening)
         if view.last_turn and not view.preview:
             _audio("drill", view.last_turn.audio_bytes, view.last_turn.mocked)
-        if view.preview:
+        if view.sample:
             st.caption(t("drill_preview"))
         elif session.is_complete:
             st.success(t("complete"))
@@ -703,7 +808,7 @@ def _drill(work: Workspace) -> None:
                 args=("drill",),
             )
         _notice(view)
-        new, sample = st.columns(2, wrap=False)
+        new, sample = st.columns(2)
         with new:
             st.button(
                 t("new_drill"),
@@ -715,8 +820,10 @@ def _drill(work: Workspace) -> None:
                 args=("drill",),
             )
         with sample:
-            _sample("drill", disabled=bool(work.training(S.language, "upi_collect").last_turn))
+            _sample("drill", disabled=bool(session.history))
     with right, st.container(border=True, key="training_results"):
+        if view.sample:
+            st.badge(t("demo_label"), color="blue")
         st.subheader(t("score"), anchor=False)
         st.progress(
             session.turn_count / MAX_TURNS,
@@ -866,12 +973,13 @@ def main() -> None:
     if S.senior:
         st.html('<div class="senior-mode" aria-hidden="true"></div>')
     if "job" in S:
-        st.status(t(PROGRESS[S.working_mode]), state="running")
+        st.status(t(S.progress_label), state="running")
     _intro()
     shield, drill, counter = st.tabs(tabs(S.language), key="modes", on_change=_dismiss)
     with shield:
         _shield(S.work)
-        dashboard(S.language, S.budget.counters)
+        if not S.senior or S.work.shield(S.language).shield:
+            dashboard(S.language, S.budget.counters)
     with drill:
         _drill(S.work)
     with counter:

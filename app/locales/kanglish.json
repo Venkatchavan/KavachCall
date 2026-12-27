@@ -40,9 +40,15 @@
   "tip_digital_arrest": "Arrest ಬೆದರಿಕೆ ಅಥವಾ ಹಣದ ಬೇಡಿಕೆ ಬಂದರೆ call ಕಟ್ ಮಾಡಿ. Official number ಮೂಲಕ ವಿಚಾರಿಸಿ.",
   "tip_job_scam": "Recruiter ಹಣ ಕೇಳಿದರೆ ತಡೆಯಿರಿ. Company ಬಳಿ ನೇರವಾಗಿ offer verify ಮಾಡಿ.",
   "voice_help": "Message record ಮಾಡಿ, ನಂತರ Check ಮಾಡಿ. Personal details ಹೇಳಬೇಡಿ.",
-  "sample_reply": "ಹಣ ಬರಲು collect request ಒಪ್ಪುವುದಿಲ್ಲ. Bank app ನಲ್ಲಿ ನಾನೇ check ಮಾಡುತ್ತೇನೆ.",
+  "sample_reply_upi_collect": "ಹಣ ಬರಲು collect request ಒಪ್ಪುವುದಿಲ್ಲ. Bank app ನಲ್ಲಿ ನಾನೇ check ಮಾಡುತ್ತೇನೆ.",
   "flag_freeze": "Account freeze ಬೆದರಿಕೆ",
   "flag_link": "Bank details ಕೇಳುವ link",
   "sample_warning": "ಕಡಿಮೆ time ಕೊಟ್ಟು bank details ಕೇಳುತ್ತಿದ್ದಾರೆ. Link ತೆರೆಯದೆ ನೇರವಾಗಿ bank ನಲ್ಲಿ check ಮಾಡಿ.",
-  "sample_caller": "ಇಷ್ಟು time ತೆಗೆದುಕೊಂಡರೆ ಇವತ್ತು pickup ಆಗಲ್ಲವಲ್ಲ!"
+  "sample_caller_upi_collect": "ಇಷ್ಟು time ತೆಗೆದುಕೊಂಡರೆ ಇವತ್ತು pickup ಆಗಲ್ಲವಲ್ಲ!",
+  "sample_reply_job_scam": "Job ಗೆ fee ಕೊಡುವುದಿಲ್ಲ. Company ಬಳಿ ನಾನೇ check ಮಾಡುತ್ತೇನೆ.",
+  "sample_caller_job_scam": "ಇಂದೇ hiring ಮುಗಿಯುತ್ತದೆ, team ಕಾಯುತ್ತಿದೆ.",
+  "sample_reply_digital_arrest": "Parcel ಬಗ್ಗೆ phone ನಲ್ಲಿ ಮಾತಾಡುವುದಿಲ್ಲ. Police ಬಳಿ ನಾನೇ check ಮಾಡುತ್ತೇನೆ.",
+  "sample_caller_digital_arrest": "Parcel case ಇಂದೇ review ಗೆ ಬರಲಿದೆ.",
+  "sample_reply_kyc_urgent": "ನನ್ನ code ಹೇಳುವುದಿಲ್ಲ. Bank ಬಳಿ ನಾನೇ check ಮಾಡುತ್ತೇನೆ.",
+  "sample_caller_kyc_urgent": "Bank branch ಇನ್ನೇನು close ಆಗುತ್ತದೆ."
 }

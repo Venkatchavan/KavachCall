@@ -66,6 +66,13 @@ class Transcript(Envelope):
     language_code: LanguageCode | None
 
 
+class Translation(Envelope):
+    """Sarvam Translate echoes the input language with its translated text."""
+
+    translated_text: Text
+    source_language_code: LanguageCode
+
+
 class Synthesis(Envelope):
     """A single base64-encoded WAV from Bulbul."""
 
