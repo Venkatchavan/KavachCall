@@ -1,4 +1,4 @@
-# Streamlit interface, media and server
+# Streamlit interface (including stateful expanders), media and server
 streamlit==1.69.0
 Pillow==13.0.0
 uvicorn==0.58.0

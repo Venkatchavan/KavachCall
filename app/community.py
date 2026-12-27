@@ -56,7 +56,9 @@ def share_card(view: View, start: Callable[[View, TranslationCode], None], *, bu
     assert view.shield
     t = partial(translate, view.language)
     source = VOICES[view.language]
-    with st.expander(t("share"), icon=":material/share:"):
+    # A slow translation rerenders the tabs when the background job finishes.
+    # Keep the reader's open/closed choice across both reruns.
+    with st.expander(t("share"), icon=":material/share:", key="family_card", on_change="rerun"):
         options = list(FAMILY_LANGUAGES)
         target = st.selectbox(
             t("family_language"),

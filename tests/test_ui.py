@@ -779,6 +779,8 @@ def test_family_translation_is_opt_in_private_and_bound_to_the_current_result(
     view = work.shield("English")
     initial = view.shield
     assert initial and view.can_contribute
+    assert not app.session_state.family_card
+    app.session_state.family_card = True
     app.selectbox(key="family_target_en-IN").select("kn-IN").run()
     assert len(calls) == 2 and not app.exception
     app.button(key="translate_warning").click().run()
@@ -791,6 +793,7 @@ def test_family_translation_is_opt_in_private_and_bound_to_the_current_result(
     assert work.activity.calls == work.budget.counters.spent() == 3
     assert work.activity.recent[0].name == "sarvam-translate:v1"
     assert not app.exception and not app.error
+    assert app.session_state.family_card
     url = app.get("link_button")[0].proto.url
     message = parse_qs(urlsplit(url).query)["text"][0]
     image = json.loads(
