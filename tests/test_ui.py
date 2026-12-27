@@ -285,6 +285,27 @@ def test_upload_controls_and_return_to_sample(
     assert len(calls) == 1
 
 
+@pytest.mark.parametrize(
+    ("scenario", "persona"),
+    [("upi_collect", "confused_uncle"), ("job_scam", "tech_novice_auntie")],
+)
+def test_language_switch_resends_translated_selectbox_values(scenario: str, persona: str) -> None:
+    """A browser keeps the old label until Streamlit explicitly sends a new one."""
+    app = _app()
+    selections = {"scenario": scenario, "persona": persona}
+    for key, choice in selections.items():
+        if app.selectbox(key=key).value != choice:
+            app.selectbox(key=key).select(choice).run()
+    for language in ("Kannada", "English"):
+        app.selectbox(key="language").select(language).run()
+        assert not app.exception and not app.error
+        for key, choice in selections.items():
+            box = app.selectbox(key=key)
+            assert box.value == choice
+            assert box.proto.set_value and box.proto.raw_value == catalogue(language)[choice]
+    assert app.session_state.work.activity.calls == 0
+
+
 def test_senior_mode_practice_and_language_switching() -> None:
     """Switch the visible scenario without mixing conversations or recording on load."""
     app = _app()

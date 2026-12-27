@@ -142,6 +142,11 @@ def _language_changed() -> None:
     previous = tabs(old)
     active = S.get("modes", previous[0])
     S.modes = tabs(S.language)[previous.index(active) if active in previous else 0]
+    # Selectboxes exchange translated labels with the browser. Reassign the stable
+    # IDs to send fresh labels even when the underlying selection hasn't changed.
+    for key in ("scenario", "persona"):
+        if key in S:
+            S[key] = S[key]
     S.previous_language = S.language
 
 
