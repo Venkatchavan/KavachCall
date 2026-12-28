@@ -26,8 +26,9 @@ from app.models.schemas import TelemetryMetric
 from app.prompts.scenarios import ScenarioId
 from app.samples import SMS, Language, Mode, preview_transport
 from app.ui_session import Workspace
-from tests.fakes import wav_bytes
+from tests.fakes import image_bytes, voice_bytes, wav_bytes
 from tests.test_shield import _decisions, _warning
+from tests.test_upi import qr_image
 
 _UI = Path(__file__).resolve().parents[1] / "app" / "ui.py"
 
@@ -247,10 +248,10 @@ async def test_telemetry_observers_are_local_to_their_tasks() -> None:
         (
             "Image or PDF",
             "document",
-            ("screen.jpg", b"test-image", "image/jpeg"),
+            ("screen.jpg", image_bytes(), "image/jpeg"),
             "/doc-ai/v1/job/parse",
         ),
-        ("Voice note", "voice", ("note.opus", b"OggS-test", "audio/ogg"), "/speech-to-text"),
+        ("Voice note", "voice", ("note.opus", voice_bytes("opus"), "audio/ogg"), "/speech-to-text"),
     ],
 )
 def test_upload_controls_and_return_to_sample(
@@ -280,7 +281,9 @@ def test_upload_controls_and_return_to_sample(
     _approve(app)
     assert not app.exception and "authentication failed" in app.error[0].value
     assert len(calls) == 1 and calls[0].url.path == expected_route
-    assert file[1] in calls[0].content and file[2].encode() in calls[0].content
+    expected = b"image/jpeg" if key == "document" else b"audio/wav"
+    assert file[1] not in calls[0].content and expected in calls[0].content
+    assert b"private-marker" not in calls[0].content
     app.button(key="sample_shield").click().run()
     assert not app.exception and app.text_area(key="sms").value == SMS
     assert app.session_state.work.shield("English").preview
@@ -541,6 +544,78 @@ def test_webp_upload_converted_before_document_api(monkeypatch: pytest.MonkeyPat
     assert not app.exception and len(calls) == 1 and calls[0].url.path == "/doc-ai/v1/job/parse"
     assert b"image/png" in calls[0].content and b"\x89PNG" in calls[0].content
     assert stream.getvalue() not in calls[0].content
+
+
+def test_qr_only_scan_is_separate_from_consent_and_clears_on_new_input() -> None:
+    app = _app()
+    app.text_area(key="sms").set_value("previously reviewed").run()
+    app.button(key="analyze").click().run()
+    app.segmented_control(key="source").set_value("UPI QR").run()
+    state = app.session_state
+    assert "pending" not in state and app.button(key="scan_qr").disabled
+    assert "analyze" not in [b.key for b in app.button]
+    app.file_uploader(key="document").set_value(("screenshot.png", qr_image(), "image/png")).run()
+    app.button(key="scan_qr").click().run()
+    assert state.qr_check.payment and state.qr_check.payment.name == "Demo Store"
+    panel = next(e.value for e in app.html if 'class="qr-result"' in e.value)
+    assert "₹128.90" in panel and "example@sample" in panel
+    assert "href=" not in panel and "upi://" not in panel
+    assert "pending" not in state and not app.get("link_button")
+    app.selectbox(key="language").select("Kannada").run()
+    assert any(catalogue("Kannada")["qr_pay"] in element.value for element in app.html)
+    app.button(key="practice_qr").click().run()
+    assert state.scenario == "upi_collect" and state.modes == catalogue("Kannada")["drill"]
+    assert "example@sample" not in repr(state.work.training("Kannada", state.scenario).drill)
+    app.file_uploader(key="document").set_value(("new.png", b"not a file", "image/png")).run()
+    assert "qr_check" not in state
+    app.button(key="scan_qr").click().run()
+    assert app.error and "qr_check" not in state and not app.exception
+    assert state.work.activity.calls == 0 and not state.work.cache.lookups
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_senior_qr_example_and_reset(language: Language) -> None:
+    app = _app()
+    app.selectbox(key="language").select(language).run()
+    app.toggle(key="senior").set_value(True).run()
+    app.button(key="upload_screenshot").click().run()
+    app.button(key="open_qr").click().run()
+    app.button(key="sample_qr").click().run()
+    labels = catalogue(language)
+    assert app.session_state.qr_check.sample and not app.exception
+    assert any(labels["qr_pay"] in e.value and "₹1,250.00" in e.value for e in app.html)
+    spoken = next(c for c in app.get("bidi_component") if c.key == "listen_qr_advice")
+    assert (
+        "training@demo" not in spoken.proto.json
+        and labels["tip_upi_collect"] in json.loads(spoken.proto.json)["text"]
+    )
+    app.button(key="change_type").click().run()
+    assert "qr_check" not in app.session_state and not app.file_uploader
+    assert app.session_state.work.activity.calls == 0 and not app.exception
+
+
+def test_conflicting_shield_verdict_disables_distribution(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def endpoint(_: object, request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/v2/systemone":
+            return httpx.Response(200, json=_decisions("job_scam", 0.06))
+        return httpx.Response(200, json=_warning())
+
+    monkeypatch.setenv("SARVAM_API_KEY_LLM", "test-llm")
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", endpoint)
+    app = _app()
+    app.text_area(key="sms").set_value("Today pay a fee at https://example.org").run()
+    app.button(key="analyze").click().run()
+    _approve(app)
+    view = app.session_state.work.shield("English")
+    assert view.shield and view.shield.review_reason == "conflict"
+    assert not view.can_contribute and not app.get("link_button")
+    assert not {"contribute", "practice", "translate_warning"}.intersection(
+        b.key for b in app.button
+    )
+    assert not any('class="score ' in el.value for el in app.html)
+    assert any("Check before acting" in el.value for el in app.html)
+    assert any("Payment terms" in el.value and "Time pressure" in el.value for el in app.html)
+    assert not app.exception
 
 
 def _emergency(app: AppTest) -> str:

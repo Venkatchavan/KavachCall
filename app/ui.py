@@ -19,6 +19,7 @@ if __name__ == "__main__":
     if project_root not in sys.path:
         sys.path.insert(0, project_root)
 
+from app._media_worker import AUDIO_MIB, DOCUMENT_MIB
 from app.community import PRACTICE, contribute, dashboard, listen, share_card
 from app.config import Settings
 from app.core.security import Event, authenticate_operator, operator_metrics, record
@@ -28,12 +29,13 @@ from app.languages import LANGUAGES, TranslationCode, display_name
 from app.models.schemas import DocumentRequest, TranscriptionRequest
 from app.modules.drill import MAX_TURNS, evaluate_session
 from app.modules.shield import ShieldInputError
+from app.modules.upi import EXAMPLE, QRCheck, check_qr
 from app.prompts.personas import PersonaId
 from app.prompts.scenarios import ScenarioId
 from app.samples import SMS, Mode
 from app.services.sarvam_client import SarvamError
 from app.ui_session import Input, Review, View, Workspace
-from app.uploads import AUDIO, DOCUMENTS, prepare_upload
+from app.uploads import AUDIO, DOCUMENTS, UploadError, prepare_upload
 from app.visuals import stylesheet
 
 S = st.session_state
@@ -44,6 +46,7 @@ SOURCES = {
     "Voice note": "record_voice",
 }
 PROGRESS: dict[Mode, str] = {"shield": "checking", "drill": "assessing", "honeypot": "extracting"}
+QR = "UPI QR"
 
 
 def t(key: str) -> str:
@@ -99,7 +102,7 @@ def _masthead() -> None:
 def _intro() -> None:
     """Use a single page heading, reflecting the active tool and selected language."""
     if S.senior and S.get("modes", t("shield")) == t("shield"):
-        heading = SOURCES.get(S.get("senior_source", ""), "received")
+        heading = "qr" if _source() == QR else SOURCES.get(S.get("senior_source", ""), "received")
         st.html(f'<h1 class="senior-heading">{escape(t(heading))}</h1>')
         return
     title, description = {
@@ -139,7 +142,7 @@ def _senior_changed() -> None:
             filled = False
         # The segmented control is unmounted in Senior mode. Streamlit will
         # remove its widget key, so keep the active choice independently.
-        S.senior_source = S.get("source") if filled else None
+        S.senior_source = S.get("source") if filled or S.get("source") == QR else None
         S.modes = t("shield")
     else:
         S.source = S.pop("senior_source", None) or "Message"
@@ -214,11 +217,14 @@ def _worker(
 def _upload(file: UploadedFile | None, *, audio: bool) -> DocumentRequest | TranscriptionRequest:
     if file is None or not file.size:
         raise ValueError("Please choose a file or record a voice note first.")
-    return prepare_upload(file.name, file.getvalue(), audio=audio)
+    with st.spinner(t("preparing")):
+        return prepare_upload(file.name, file.getvalue(), audio=audio)
 
 
 def _read_input(mode: Mode) -> Input:
     if mode == "shield":
+        if _source() == QR:
+            raise ValueError("Use the local QR check")
         if _source() == "Image or PDF":
             return _upload(S.document, audio=False)
         if _source() == "Voice note":
@@ -283,6 +289,10 @@ def _submit(mode: Mode, sample: bool = False) -> None:
         return
     try:
         S.pending = Review.prepare(mode, view, _read_input(mode))
+    except UploadError:
+        view.error = t(
+            "audio_invalid" if mode == "drill" or _source() == "Voice note" else "file_invalid"
+        )
     except ValidationError:
         view.error = t("invalid")
     except ValueError:
@@ -334,6 +344,7 @@ def _reset(mode: Mode) -> None:
     elif mode == "honeypot":
         S.work.views.pop((mode, S.language, S.persona), None)
     else:
+        S.pop("qr_check", None)
         for key in list(S.work.views):
             if key[0] == "shield":
                 del S.work.views[key]
@@ -528,6 +539,7 @@ def _review(view: View) -> bool:
             )
         else:
             doc = isinstance(pending.source, DocumentRequest)
+            st.caption(t("prepared"))
             st.warning(t("doc_notice" if doc else "voice_notice"))
         st.caption(t("clear_notice"))
         allow, cancel = st.columns(2)
@@ -602,6 +614,10 @@ def _senior_input(view: View, busy: bool) -> None:
     )
     if S.modes != t("shield") or busy or view.shield:
         return
+    if _source() == QR:
+        if "qr_check" not in S:
+            listen(S.language, "qr_help", t("qr_info"))
+        return
     pending: Review | None = S.get("pending")
     if pending and pending.view is view:
         prompt = (
@@ -618,6 +634,58 @@ def _senior_input(view: View, busy: bool) -> None:
     listen(S.language, "help", help_text)
 
 
+def _scan_qr(sample: bool = False) -> None:
+    """Keep this branch separate from AI jobs and one-time upload permissions."""
+    if "job" in S or _source() != QR:
+        return
+    _reset("shield")
+    if sample:
+        S.qr_check = EXAMPLE
+        return
+    file = S.get("document")
+    if file is None:
+        return
+    try:
+        with st.spinner(t("preparing")):
+            S.qr_check = check_qr(file.name, file.getvalue())
+    except UploadError:
+        S.work.shield(S.language).error = t("file_invalid")
+
+
+def _qr_result(result: QRCheck | None, busy: bool) -> None:
+    """Show unverified payment direction, without making any part of a QR clickable."""
+    if result is None:
+        st.html(f"""<div class="empty-result">
+            <div class="scan-art" aria-hidden="true"></div>
+            <h3>{escape(t("qr"))}</h3><p>{escape(t("qr_intro"))}</p></div>""")
+        return
+    if result.sample:
+        st.badge(t("demo_label"), icon=":material/school:")
+    if result.payment is None:
+        st.warning(t(result.status))
+    else:
+        payment = result.payment
+        amount = f"₹{payment.amount:,.2f}" if payment.amount else t("qr_unspecified")
+        name = f"<bdi>{escape(payment.name)}</bdi>" if payment.name else ""
+        st.html(f"""<section class="qr-result">
+            <h3>{escape(t("qr_pay"))}</h3><strong>{escape(amount)}</strong>
+            <div>{escape(t("qr_payee"))}</div>
+            {name}<bdi class="payee-id" dir="ltr">{escape(payment.handle)}</bdi>
+            </section>""")
+    st.write(t("tip_upi_collect"))
+    if S.senior and S.modes == t("shield"):
+        listen(S.language, "qr_advice", f"{t(result.status)}. {t('tip_upi_collect')}", advice=True)
+    st.button(
+        t("qr_practice"),
+        key="practice_qr",
+        icon=":material/school:",
+        width="stretch",
+        disabled=busy,
+        on_click=_practice,
+        args=("upi_collect",),
+    )
+
+
 def _shield(work: Workspace) -> None:
     view = work.shield(S.language)
     busy = "job" in S
@@ -626,7 +694,7 @@ def _shield(work: Workspace) -> None:
         return
     left, right = (
         (st.container(), None)
-        if S.senior and not view.shield
+        if S.senior and not view.shield and _source() != QR
         else st.columns([1.3, 1], gap="small")
     )
     with left, st.container(border=True, key="input_card"):
@@ -635,11 +703,12 @@ def _shield(work: Workspace) -> None:
         else:
             st.segmented_control(
                 t("input"),
-                list(SOURCES),
+                [*SOURCES, QR],
                 format_func={
                     "Message": t("message"),
                     "Image or PDF": t("document"),
                     "Voice note": t("voice"),
+                    QR: t("qr"),
                 }.__getitem__,
                 default="Message",
                 required=True,
@@ -662,17 +731,28 @@ def _shield(work: Workspace) -> None:
                 args=("shield",),
             )
             st.caption(t("privacy"))
-        elif _source() == "Image or PDF":
-            st.caption(t("upload_privacy"))
+        elif _source() in ("Image or PDF", QR):
+            qr_mode = _source() == QR
+            st.caption(t("qr_info" if qr_mode else "upload_privacy"))
             st.file_uploader(
                 t("upload_doc"),
                 type=list(DOCUMENTS),
                 key="document",
-                max_upload_size=100,
+                max_upload_size=DOCUMENT_MIB,
                 disabled=busy,
                 on_change=_reset,
                 args=("shield",),
             )
+            if S.senior and not qr_mode:
+                st.button(
+                    t("scan_qr"),
+                    key="open_qr",
+                    icon=":material/qr_code_scanner:",
+                    on_click=_choose_source,
+                    args=(QR,),
+                    disabled=busy,
+                    width="stretch",
+                )
         else:
             st.caption(t("upload_privacy"))
             st.radio(
@@ -701,11 +781,31 @@ def _shield(work: Workspace) -> None:
                     type=AUDIO,
                     key="voice",
                     disabled=busy,
-                    max_upload_size=15,
+                    max_upload_size=AUDIO_MIB,
                     on_change=_reset,
                     args=("shield",),
                 )
-        if not _review(view):
+        if _source() == QR:
+            scan, sample = st.columns([1.4, 1], gap="small", wrap=False)
+            scan.button(
+                t("scan_qr"),
+                type="primary",
+                icon=":material/qr_code_scanner:",
+                width="stretch",
+                key="scan_qr",
+                on_click=_scan_qr,
+                disabled=busy or not S.get("document"),
+            )
+            sample.button(
+                t("sample"),
+                key="sample_qr",
+                icon=":material/bolt:",
+                width="stretch",
+                on_click=_scan_qr,
+                args=(True,),
+                disabled=busy,
+            )
+        elif not _review(view):
             primary, sample = st.columns([1.4, 1], gap="small", wrap=False)
             with primary:
                 st.button(
@@ -725,6 +825,9 @@ def _shield(work: Workspace) -> None:
     if right is None:
         return
     with right, st.container(border=True, key="risk_card"):
+        if _source() == QR:
+            _qr_result(S.get("qr_check"), busy)
+            return
         result = view.shield
         if not result:
             st.html(f"""<div class="empty-result">
@@ -733,21 +836,36 @@ def _shield(work: Workspace) -> None:
             return
         risk = round(result.risk_score * 100)
         _notice(view)
-        tone = "red" if risk >= 70 else "orange" if risk >= 35 else "low"
-        st.html(f"""<div class="score {tone}">
-            <div><small>{t("probability")}</small><h3>{t(result.category)}</h3></div>
-            <strong>{risk}%</strong></div>
-            <div class="meter {tone}"><div style="width:{risk}%"></div></div>""")
+        if result.review_reason:
+            st.html(f'<div class="check-again"><h3>{escape(t("review_needed"))}</h3></div>')
+        else:
+            tone = "red" if result.risk_score >= 0.70 else "low"
+            st.html(f"""<div class="score {tone}">
+                <div><small>{t("estimate")}</small><h3>{t(result.category)}</h3></div>
+                <strong>{risk}%</strong></div>
+                <div class="meter {tone}"><div style="width:{risk}%"></div></div>""")
         st.html(f'<div class="explanation">{escape(result.explanation)}</div>')
         if result.red_flags:
             flags = "".join(f"<li>{escape(flag)}</li>" for flag in result.red_flags)
             st.html(f'<div class="flags"><b>{t("flags")}</b><ul>{flags}</ul></div>')
+        with st.expander(t("why_result"), icon=":material/fact_check:"):
+            if result.signals:
+                labels = "".join(f"<span>{escape(t(key))}</span>" for key in result.signals)
+                st.html(
+                    f'<b>{escape(t("in_message"))}</b><div class="evidence-list">{labels}</div>'
+                )
+            st.write(t("estimate_note"))
         if not view.preview:
             _audio("shield", result.audio_bytes, view.silent)
         if S.senior and S.modes == t("shield") and (view.silent or view.preview):
-            listen(S.language, "advice", t("tip_" + result.category), advice=True)
+            listen(
+                S.language,
+                "advice",
+                result.explanation if result.review_reason else t("tip_" + result.category),
+                advice=True,
+            )
         st.caption(f"{result.latency_ms:,.0f} ms · {t('fraud')} · 1930 / cybercrime.gov.in")
-        if result.category in PRACTICE:
+        if result.category in PRACTICE and not result.review_reason:
             st.button(
                 t("practice"),
                 key="practice",
@@ -800,7 +918,7 @@ def _drill(work: Workspace) -> None:
                 accept_audio=True,
                 accept_file=True,
                 file_type=AUDIO,
-                max_upload_size=15,
+                max_upload_size=AUDIO_MIB,
                 max_chars=4000,
                 key="learner",
                 disabled=busy,

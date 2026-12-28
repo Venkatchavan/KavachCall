@@ -37,6 +37,7 @@ For your own input, review the masked text or the file disclosure, then choose
 | Tab | Sample | What to look for |
 | --- | --- | --- |
 | **Shield** | A bank KYC deadline | A risk estimate, warning signs and a two-sentence explanation |
+| **Shield → UPI QR** | A fictional ₹1,250 request | Which way money would move and the unverified recipient, without an API call |
 | **Drill** | Your selected scenario, from a parcel threat to a fake job offer | A matching refusal, the caller's tactics and a Family Safe-Word Card |
 | **Honeypot** | A fake bank asking for a fee | An unsent draft, the extracted UPI ID and link, and a downloadable report |
 
@@ -321,7 +322,11 @@ flowchart TB
     accDescr: Shield analyses one item and can open a matching Drill without copying the message. Drill scores practice responses. Honeypot extracts evidence from a chat.
 
     session["Streamlit session<br/>Choose a language"] --> help["Emergency links<br/>1930, NCRP, Chakshu"]
+    session --> media["File checks in a separate process"]
+    media --> qr["UPI QR on Kavach<br/>No payment or Sarvam call"]
+    qr -->|Practice scenario only| drill
     session --> review["Review masked text or media notice<br/>Allow once or cancel"]
+    media -->|Rebuilt image, PDF or audio| review
     review --> shield["Shield<br/>Text, file or voice"]
     review --> drill["Drill<br/>Text or voice reply"]
     review --> honeypot["Honeypot<br/>Incoming chat message"]
@@ -330,7 +335,8 @@ flowchart TB
     drill --> practise["Prism then 105B<br/>Assess and reply"]
     honeypot --> extract["Patterns and 105B<br/>Extract and draft"]
 
-    analyse --> warning(["Risk and family warning"])
+    analyse -->|Consistent result| warning(["Risk and family warning"])
+    analyse -->|Unclear or conflicting| verify(["Verify independently"])
     warning -->|Category and language| drill
     warning -->|Optional, standard description only| translation["Sarvam Translate"]
     translation --> card(["Review family card and choose whether to share"])
@@ -351,13 +357,56 @@ independently of the selected output language. An empty transcript or incomplete
 document stops the check. Prism estimates risk while 105B explains the warning
 signs in parallel. Bulbul can read the validated explanation aloud.
 
-- **Screenshots and documents** can be JPEG, PNG, TIFF, PDF or static WebP up to
-  100 MiB.[^12] The [upload handler](app/uploads.py) converts WebP to PNG locally
-  before sending it to Document AI. It rejects damaged or animated WebP files
-  and images in that format over 16 million pixels.
-- **Voice notes** can be recorded or uploaded. Keep clips to 30 seconds or
-  less.[^5] The upload limit is 15 MiB. Supported extensions include WAV, MP3,
-  OGG, Opus, M4A, WebM and FLAC.
+**How to read this result** shows the difference between a clue in the input
+and an interpretation. [Local checks](app/modules/assessment.py) look for links,
+references to OTPs or PINs, payment terms and time pressure in the masked text.
+A legitimate safety reminder can also contain these words. These checks do not
+establish the identity of a sender.
+
+**Check before acting** replaces the category and percentage when the estimate
+is at least 35% but below 70%, category confidence is below 55%, or the score,
+category and warning signs conflict. The same fallback applies to generated
+replies containing apparent contact details or unsafe formatting. The interface
+uses fixed advice for both text and speech and withholds sharing and regional
+contributions. These thresholds are design choices. Python callers should check
+`review_reason` before interpreting the raw `category` and `risk_score`.
+
+### Read a UPI QR code
+
+Choose **Shield → UPI QR → Try Sample** for a fictional payment. To inspect
+your own code, choose an image or PDF containing a single QR and press
+**Read UPI QR**. In Senior mode, choose **Upload a screenshot** first.
+Kavach displays the claimed UPI ID, name and amount when present. Anyone can
+write those details into a code. Check the recipient independently.[^15]
+
+The [reader](app/modules/upi.py) uses ZXing on the Kavach host. The upload reaches
+that host. This path makes no Sarvam request, opens no link, looks up no bank
+account and initiates no payment. It handles standard `upi://pay` codes, rejects
+duplicate fields and prompts you to crop multiple codes. If a code has no fixed
+amount, the display says so. The example uses fixed display data. Practising the
+UPI scenario passes only the scenario and current language to Drill.
+
+### Upload checks
+
+The Streamlit [upload handler](app/uploads.py) starts a short-lived
+[decoder](app/_media_worker.py) with an empty working directory, no inherited
+API keys, a 12-second timeout and at most two concurrent jobs per app process.
+It enforces CPU limits on macOS and Linux and an address-space limit on Linux.
+The worker runs as the same operating-system user. Use a dedicated sandbox for
+hostile uploads in production.[^16]
+
+- **Screenshots and documents** accept JPEG, PNG, TIFF, PDF or static WebP up to
+  24 MiB in the UI.[^12] Limits are 12 pages, 16 million pixels per page, 24 million
+  pixels in total and 12,000 pixels on either side. Kavach rebuilds images from
+  pixels, converts WebP to PNG and renders unlocked PDFs to new image-only pages
+  at 144 dpi. Interactive form content or fine print may be lost.
+- **Voice notes** accept WAV, MP3, OGG, Opus, M4A, WebM and FLAC. The maximum
+  is 15 MiB and 30 seconds of decoded audio.[^5] Kavach converts a single audio
+  stream to 16 kHz mono WAV before approval. Video and overlong clips are rejected.
+
+The original content may still be visible or audible in rebuilt files. Check for
+personal details before uploading. Direct Python integrations must call
+`prepare_upload` on untrusted files before creating requests.
 
 ### Family warning cards
 
@@ -434,8 +483,9 @@ request. Changing the input, tool, language, scenario or persona cancels the rev
 | Input | What happens after approval |
 | --- | --- |
 | Shield or Drill text | The [masker](app/core/privacy.py) replaces likely digit groups, spoken codes, payment handles, links, and common PAN and IFSC patterns before model analysis. The preview shows the text. |
-| Screenshot or PDF | Document AI receives the file without content masking. Sarvam's [default retention](https://docs.sarvam.ai/doc-ai/resources/data-retention) is 45 days for uploads and results. Verify the actual contract before handling sensitive files. |
-| Recording or voice note | Saaras receives the unmasked audio for transcription. The app masks extracted speech and document text before language-model analysis and skips the raw extraction cache. |
+| Image or PDF analysis | Document AI receives the rebuilt file without content masking. Sarvam's [default retention](https://docs.sarvam.ai/doc-ai/resources/data-retention) is 45 days for uploads and results. Verify the actual contract before handling sensitive files. |
+| UPI QR | The separate QR reader runs on the Kavach host without an onward transfer. |
+| Recording or voice note | Saaras receives rebuilt, unmasked audio for transcription. The app masks extracted speech and document text before language-model analysis and skips the raw extraction cache. |
 | Honeypot message | The extractor receives masked text with numbered references. Original sender indicators can appear in your session and report. The draft selector receives approved phrase choices and context about the conversation. |
 
 Masking can miss details such as names and addresses, or remove information useful
@@ -472,6 +522,16 @@ concurrent requests against the same daily limit. Security tests cover encrypted
 database migration, missing secrets, denied operator access, code reuse,
 concurrent sign-ins, expiry and sign-out. Privacy
 tests inspect mocked outgoing requests and verify cancellation in the UI.
+
+### Optional live check for missed scams and false alarms
+
+Run `python -m app.evaluate` to inspect eight [fictional cases](app/evaluate.py)
+without any API calls. Run `python -m app.evaluate --live` to assess them with
+the configured LLM key. This normally uses 16 paid API requests, plus any retries.
+Voice synthesis and caching are disabled. The report counts missed scams, false
+alarms, wrong categories, withheld verdicts and errors separately. The cases in
+English, Hindi and Kannada are a small regression check. They cannot measure
+real-world accuracy or replace an independent evaluation.
 
 <details>
 <summary>Call the modules from Python</summary>
@@ -549,3 +609,5 @@ legitimate messages for each language and input type.
 [^12]: Sarvam AI. [Document AI languages, formats and limits](https://docs.sarvam.ai/doc-ai/api/document-intelligence/languages-formats-limits).
 [^13]: WhatsApp. [How to use click to chat](https://faq.whatsapp.com/5913398998672934).
 [^14]: Sarvam AI. [Translate text](https://docs.sarvam.ai/api-reference/text/translate-text) and [supported language codes](https://docs.sarvam.ai/api/getting-started/supported-languages).
+[^15]: NPCI. [UPI fraud awareness](https://www.npci.org.in/fraud-awareness). Google Pay India. [UPI payment URI fields](https://developers.google.com/pay/india/api/android/in-app-payments).
+[^16]: OWASP. [File Upload Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html).

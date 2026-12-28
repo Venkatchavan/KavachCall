@@ -33,6 +33,8 @@ Product = Literal[
 ]
 
 ScamCategory = Literal["digital_arrest", "upi_collect", "kyc_phishing", "job_scam", "safe"]
+ReviewReason = Literal["uncertain", "conflict", "unsafe_output"]
+Signal = Literal["has_link", "has_code", "has_payment", "has_deadline"]
 
 
 class StrictModel(BaseModel):
@@ -84,6 +86,8 @@ class ScamAnalysisResult(ShieldExplanation):
 
     risk_score: Probability
     category: ScamCategory
+    signals: list[Signal] = Field(default_factory=list)
+    review_reason: ReviewReason | None = None
     audio_bytes: bytes = Field(min_length=1, repr=False)
     helpline_action: Literal["Call 1930 / cybercrime.gov.in"] = "Call 1930 / cybercrime.gov.in"
     latency_ms: float = Field(ge=0)

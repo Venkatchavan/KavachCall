@@ -11,6 +11,7 @@ from pydantic import field_validator
 
 from app.core.cache import content_hash
 from app.core.privacy import mask_text
+from app.i18n import catalogue
 from app.languages import MIX_INSTRUCTIONS, OUTPUT_LANGUAGES, SCRIPTS, Language, style
 from app.models.schemas import (
     BinaryAnswer,
@@ -30,6 +31,7 @@ from app.models.schemas import (
     Text,
     TranscriptionRequest,
 )
+from app.modules.assessment import review_reason, signals
 from app.services.sarvam_client import SarvamClient, SarvamError
 
 _CATEGORIES = {
@@ -46,13 +48,15 @@ Bracketed placeholders represent masked data. Do not infer their values or verif
 Return only a JSON object with exactly two fields, red_flags and explanation.
 Write both fields in {language}, even if the evidence is in another language.
 Each sentence must include words in {script} script.
-red_flags must be an array of short, specific observations supported by the evidence.
-Use an empty array if none are present. Never invent facts or repeat private details.
+red_flags lists only specific signs of deception supported by the evidence.
+Return red_flags=[] for ordinary updates, reminders and safety advice.
+A date, topic, masked value or mention of money alone is not a red flag.
+Never fill the array with neutral observations. Never invent facts or repeat private details.
 {explanation_format}
 First explain the relevant sign or uncertainty without claiming certainty or guaranteed safety.
 Then suggest one safe next step, such as verifying through an independently known channel.
 End each sentence with a full stop or danda.
-Do not include links, phone numbers, payment identifiers, codes or Markdown.
+Do not repeat placeholders, links, phone numbers, payment identifiers, codes or Markdown.
 Use {script} script for both the warning signs and the two sentences of the explanation."""
 
 
@@ -146,7 +150,7 @@ def _input_hash(request: ShieldRequest, mock_tts: bool) -> str:
         raw = source.audio
         options["kind"] = "audio"
         options.update(source.model_dump(exclude={"audio"}))
-    return content_hash("shield:v1", options, raw)
+    return content_hash("shield:v2", options, raw)
 
 
 def _decision_request(text: str) -> PrismRequest:
@@ -277,12 +281,22 @@ class Shield:
             or not _known_category(category.choice)
         ):
             raise SarvamError("sarvam-prism", "Incomplete scam assessment. Please retry.")
+        reason = review_reason(risk.noul, category, warning)
+        if reason:
+            labels = catalogue(output)
+            # Apply the same caution to the spoken warning and the visible result.
+            warning = ShieldExplanation(
+                explanation=f"{labels[reason]} {labels['verify_independently']}",
+                red_flags=[],
+            )
         speech = await self._client.text_to_speech(
             SpeechRequest(text=warning.explanation, language_code=language)
         )
         return ScamAnalysisResult(
             risk_score=risk.noul,
             category=category.choice,
+            signals=signals(evidence.text),
+            review_reason=reason,
             red_flags=warning.red_flags,
             explanation=warning.explanation,
             audio_bytes=speech.audio,

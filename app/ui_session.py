@@ -255,6 +255,7 @@ class Workspace:
                             and source != mask_text(SMS)
                             and classified
                             and view.shield.category != "safe"
+                            and view.shield.review_reason is None
                         )
                         view.silent = config.mock_tts
                         if not observed:

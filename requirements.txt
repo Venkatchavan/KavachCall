@@ -3,6 +3,11 @@ streamlit==1.69.0
 Pillow==13.0.0
 uvicorn==0.58.0
 
+# File preparation and UPI QR recognition run outside the Streamlit process.
+av==18.1.1
+pypdfium2==5.16.1
+zxing-cpp==3.2.2
+
 # Shared Sarvam transport (including Translate), caching and validation
 httpx==0.29.0
 tenacity==9.2.1

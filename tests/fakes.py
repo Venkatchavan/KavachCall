@@ -8,8 +8,59 @@ from collections import deque
 
 import httpx
 import pytest
+from PIL import Image
 
 from app.models.schemas import TelemetryMetric
+
+
+def image_bytes(fmt: str = "JPEG", *, pages: int = 1) -> bytes:
+    """Produce a real image or PDF with a private metadata marker."""
+    output = io.BytesIO()
+    page = Image.new("RGB", (120, 60), (120, 40, 30))
+    if fmt == "TIFF":
+        page.save(
+            output,
+            fmt,
+            save_all=True,
+            append_images=[page] * (pages - 1),
+            tiffinfo={270: "private-marker"},
+        )
+    elif fmt == "PDF":
+        page.save(
+            output, fmt, save_all=True, append_images=[page] * (pages - 1), title="private-marker"
+        )
+    else:
+        meta = Image.Exif()
+        meta[270] = "private-marker"
+        page.save(output, fmt, exif=meta)
+    return output.getvalue()
+
+
+def voice_bytes(extension: str) -> bytes:
+    """Encode a short silent voice fixture in the requested real container."""
+    import av
+
+    if extension == "wav":
+        return wav_bytes()
+    container, codec = {
+        "opus": ("ogg", "libopus"),
+        "ogg": ("ogg", "libopus"),
+        "webm": ("webm", "libopus"),
+        "m4a": ("mp4", "aac"),
+        "flac": ("flac", "flac"),
+        "mp3": ("mp3", "libmp3lame"),
+    }[extension]
+    output = io.BytesIO()
+    with av.open(output, "w", format=container) as media:
+        media.metadata["title"] = "private-marker"
+        stream = media.add_stream(codec, rate=48_000, layout="mono")
+        assert isinstance(stream, av.AudioStream)
+        frame = av.AudioFrame(format="s16", layout="mono", samples=4800)
+        frame.sample_rate = 48_000
+        frame.planes[0].update(bytes(9600))
+        media.mux(stream.encode(frame))
+        media.mux(stream.encode())
+    return output.getvalue()
 
 
 def wav_bytes() -> bytes:
