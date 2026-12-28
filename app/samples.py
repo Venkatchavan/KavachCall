@@ -1,6 +1,8 @@
 """Fixed examples for the judge walkthrough. Only preset buttons may use the preview transport."""
 
 import json
+from enum import Enum
+from pathlib import Path
 from typing import Literal
 
 import httpx
@@ -8,7 +10,7 @@ import httpx
 from app.i18n import catalogue
 from app.languages import VOICES as VOICES
 from app.languages import Language as Language
-from app.models.schemas import ScamCategory
+from app.models.schemas import DocumentRequest, ScamCategory, TranscriptionRequest
 from app.prompts.scenarios import ScenarioId
 
 Mode = Literal["shield", "drill", "honeypot"]
@@ -16,11 +18,33 @@ SMS = (
     "Your bank KYC expires today. Your account will be frozen in 30 minutes. "
     "Verify your details at https://kyc-check.example/update"
 )
+VOICE_TRANSCRIPT = (
+    "I got a message saying my bank account will be frozen in thirty minutes "
+    "unless I open a link and enter my KYC details. Could this be a scam?"
+)
 UPI_REPLY = catalogue("English")["sample_reply_upi_collect"]
 SCAMMER = (
     "This is Example Bank. Pay the verification fee immediately to helpdesk@sample "
     "or your account will be blocked. Visit https://pay.example/verify"
 )
+
+
+class MediaSample(Enum):
+    """Trusted fixtures only. A user-provided string can never select a sample."""
+
+    DOCUMENT = "Image or PDF"
+    VOICE = "Voice note"
+
+    def source(self) -> DocumentRequest | TranscriptionRequest:
+        """Load exactly the media displayed beside the sample assessment."""
+        assets = Path(__file__).parent / "assets"
+        if self is MediaSample.DOCUMENT:
+            return DocumentRequest(
+                document=(assets / "kyc-example.png").read_bytes(), file_format="png"
+            )
+        return TranscriptionRequest(
+            audio=(assets / "kyc-example.mp3").read_bytes(), audio_format="mp3"
+        )
 
 
 def preview_transport(
@@ -31,6 +55,17 @@ def preview_transport(
     sample = catalogue(language)
 
     def respond(request: httpx.Request) -> httpx.Response:
+        if mode == "shield":
+            if request.url.path == "/speech-to-text":
+                return httpx.Response(
+                    200, json={"transcript": VOICE_TRANSCRIPT, "language_code": "en-IN"}
+                )
+            job = {"job_id": "example", "status": "completed"}
+            if request.url.path == "/doc-ai/v1/job/parse":
+                return httpx.Response(201, json=job)
+            if request.url.path == "/doc-ai/v1/job/example/results":
+                page = {"page_num": 1, "blocks": [{"reading_order": 1, "text": SMS}]}
+                return httpx.Response(200, json={**job, "documents": [{"pages": [page]}]})
         body = json.loads(request.content)
         if request.url.path == "/v2/systemone":
             if mode == "shield":
@@ -58,7 +93,7 @@ def preview_transport(
         if mode == "shield":
             text = json.dumps(
                 {
-                    "red_flags": [sample["flag_freeze"], sample["flag_link"]],
+                    "red_flags": ["flag_freeze", "flag_link"],
                     "explanation": sample["sample_warning"],
                 }
             )

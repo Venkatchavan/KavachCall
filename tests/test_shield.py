@@ -15,6 +15,8 @@ from pydantic import ValidationError
 
 from app.config import Settings
 from app.core.cache import content_hash
+from app.i18n import catalogue
+from app.languages import Language
 from app.models.schemas import (
     DocumentRequest,
     ScamAnalysisResult,
@@ -59,7 +61,7 @@ def _completion(content: str) -> dict[str, object]:
 
 
 def _warning(text: str = _WARNING) -> dict[str, object]:
-    return _completion(json.dumps({"red_flags": ["Advance fee"], "explanation": text}))
+    return _completion(json.dumps({"red_flags": ["Payment request"], "explanation": text}))
 
 
 def _audio_reply() -> dict[str, object]:
@@ -106,7 +108,7 @@ def _document_job(api: MockSarvam, status: str = "completed", text: str = "First
 async def test_concurrent_text_analysis_and_warning(
     settings: Settings,
     language: ShieldLanguage,
-    name: str,
+    name: Language,
     category: ScamCategory,
     explanation: str,
     caplog: pytest.LogCaptureFixture,
@@ -114,7 +116,9 @@ async def test_concurrent_text_analysis_and_warning(
     """Neither analysis call can finish until both have started."""
     prism_started = asyncio.Event()
     chat_started = asyncio.Event()
-    flags = [] if category == "safe" else ["Unverified sender"]
+    flags = [] if category == "safe" else ["Impersonation"]
+    labels = catalogue(name)
+    expected = explanation if category == "safe" else labels["tip_" + category]
     score = 0.02 if category == "safe" else 0.94
     calls: list[str] = []
 
@@ -146,11 +150,12 @@ async def test_concurrent_text_analysis_and_warning(
             assert "pattern" not in explanation_field
             assert explanation_field["maxLength"] == 2500
             assert "pattern" not in schema["properties"]["red_flags"]["items"]
+            assert "Impersonation" in schema["properties"]["red_flags"]["items"]["enum"]
             content = json.dumps({"red_flags": flags, "explanation": explanation})
             return httpx.Response(200, json=_completion(content))
         assert path == "/text-to-speech"
         assert body["model"] == "bulbul:v4-flash" and body["language_code"] == language
-        assert body["text"] == explanation and body["output_audio_codec"] == "wav"
+        assert body["text"] == expected and body["output_audio_codec"] == "wav"
         return httpx.Response(200, json=_audio_reply())
 
     async with SarvamClient(settings, transport=httpx.MockTransport(respond)) as client:
@@ -161,7 +166,7 @@ async def test_concurrent_text_analysis_and_warning(
 
     assert isinstance(result, ScamAnalysisResult)
     assert result.risk_score == score and result.category == category
-    assert result.red_flags == flags and result.explanation == explanation
+    assert result.red_flags == [labels[flag] for flag in flags] and result.explanation == expected
     assert result.audio_bytes == wav_bytes()
     assert result.helpline_action == "Call 1930 / cybercrime.gov.in"
     assert result.latency_ms >= 0 and result.detected_language is None
@@ -211,7 +216,7 @@ async def test_document_routes_and_caches_before_ocr(
 
     monkeypatch.setattr(client, "parse_document", unexpected)
     results[0].red_flags.clear()
-    assert (await Shield(client).analyze(request)).red_flags == ["Advance fee"]
+    assert (await Shield(client).analyze(request)).red_flags == ["Payment request"]
 
 
 @pytest.mark.parametrize(("fmt", "mode"), [("ogg", "transcribe"), ("opus", "translate")])
@@ -235,7 +240,8 @@ async def test_whatsapp_voice_note_detects_language_independently(
     assert json.loads(decision.content)["state"] == "Voice note transcript"
     assert json.loads(chat.content)["messages"][1]["content"] == "Voice note transcript"
     assert json.loads(speech.content)["language_code"] == "hi-IN"
-    assert result.detected_language == "te-IN" and result.explanation == _HINDI
+    assert result.detected_language == "te-IN"
+    assert result.explanation == catalogue("Hindi")["tip_job_scam"]
 
 
 async def test_mock_tts_and_cache_latency(
@@ -273,7 +279,7 @@ async def test_cache_varies_by_warning_language_and_raw_message(
     api.respond(_warning(_HINDI))
     api.respond(_audio_reply())
     hindi = await detector.analyze(ShieldRequest(source=_MESSAGE, language_code="hi-IN"))
-    assert hindi.explanation == _HINDI
+    assert hindi.explanation == catalogue("Hindi")["tip_job_scam"]
     api.respond(_decisions(risk=0.80))
     api.respond(_warning())
     updated = await detector.analyze(ShieldRequest(source=_MESSAGE.strip()))
@@ -380,7 +386,7 @@ async def test_invalid_chat_is_never_spoken_or_cached(
     assert len(api.requests) == 2
     api.respond(_warning())
     api.respond(_audio_reply())
-    assert (await detector.analyze(_REQUEST)).explanation == _WARNING
+    assert (await detector.analyze(_REQUEST)).explanation == catalogue("English")["tip_job_scam"]
     assert [request.url.path for request in api.requests].count("/v2/chat/completions") == 2
 
 

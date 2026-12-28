@@ -22,9 +22,9 @@ from app.core.privacy import mask_text
 from app.core.telemetry import measure, observe
 from app.i18n import catalogue, tabs
 from app.languages import LANGUAGES, VOICES, display_name
-from app.models.schemas import TelemetryMetric
+from app.models.schemas import DocumentRequest, TelemetryMetric
 from app.prompts.scenarios import ScenarioId
-from app.samples import SMS, Language, Mode, preview_transport
+from app.samples import SMS, Language, MediaSample, Mode, preview_transport
 from app.ui_session import Workspace
 from tests.fakes import image_bytes, voice_bytes, wav_bytes
 from tests.test_shield import _decisions, _warning
@@ -285,9 +285,125 @@ def test_upload_controls_and_return_to_sample(
     assert file[1] not in calls[0].content and expected in calls[0].content
     assert b"private-marker" not in calls[0].content
     app.button(key="sample_shield").click().run()
-    assert not app.exception and app.text_area(key="sms").value == SMS
-    assert app.session_state.work.shield("English").preview
+    assert not app.exception and not app.text_area and not app.error
+    assert app.segmented_control(key="source").value == source
+    view = app.session_state.work.shield("English")
+    assert view.preview and view.sample and view.shield and not view.can_contribute
+    product = "document-ai" if key == "document" else "saaras:v4"
+    assert any(
+        row.name == product and row.status == "preview"
+        for row in app.session_state.work.activity.recent
+    )
+    assert app.get("image" if key == "document" else "audio")
     assert len(calls) == 1
+    # The user's file is still theirs to submit. Clicking the example does not approve it.
+    app.button(key="analyze").click().run()
+    assert "pending" in app.session_state and len(calls) == 1
+    assert not app.session_state.work.shield("English").shield
+
+
+@pytest.mark.parametrize("fixture", list(MediaSample))
+def test_live_media_sample_uses_only_its_fixture(
+    fixture: MediaSample, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[httpx.Request] = []
+
+    async def endpoint(_: object, request: httpx.Request) -> httpx.Response:
+        await request.aread()
+        calls.append(request)
+        return await preview_transport("shield", "Hindi").handle_async_request(request)
+
+    for group in ("LLM", "VOICE", "DOC"):
+        monkeypatch.setenv("SARVAM_API_KEY_" + group, "test-" + group)
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", endpoint)
+    app = _app()
+    app.selectbox(key="language").select("Hindi").run()
+    app.segmented_control(key="source").set_value(fixture.value).run()
+    media = fixture.source()
+    if isinstance(media, DocumentRequest):
+        key, filename, mime = "document", "private.png", "image/png"
+        expected, route = media.document, "/doc-ai/v1/job/parse"
+    else:
+        key, filename, mime = "voice", "private.mp3", "audio/mpeg"
+        expected, route = media.audio, "/speech-to-text"
+    private_data = b"unsent-private-file"
+    app.file_uploader(key=key).set_value((filename, private_data, mime)).run()
+    app.button(key="sample_shield").click().run()
+    assert not app.exception and not app.error and not app.text_area
+    assert app.session_state.source == fixture.value and "pending" not in app.session_state
+    assert app.file_uploader(key=key).value.getvalue() == private_data
+    view = app.session_state.work.shield("Hindi")
+    assert view.sample and not view.preview and view.shield and not view.can_contribute
+    assert calls[0].url.path == route and expected in calls[0].content
+    assert all(private_data not in request.content for request in calls)
+    # Both analyses start after extraction and can reach the transport in either order.
+    assert {r.url.path for r in calls[-2:]} == {"/v2/systemone", "/v2/chat/completions"}
+    app.segmented_control(key="source").set_value("Message").run()
+    assert not app.session_state.work.shield("Hindi").shield
+    assert not app.text_area(key="sms").value
+
+
+def test_silent_result_names_current_sidebar_switch_and_updates_on_unmute(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    language: Language = "English"
+
+    async def endpoint(_: object, request: httpx.Request) -> httpx.Response:
+        return await preview_transport("shield", language).handle_async_request(request)
+
+    monkeypatch.setenv("SARVAM_API_KEY_LLM", "test-llm")
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", endpoint)
+    app = _app()
+    for language in ("English", "Hindi", "Hinglish", "Kanglish"):
+        app.selectbox(key="language").select(language).run()
+        app.button(key="sample_shield").click().run()
+        assert not app.exception and not app.error
+        labels = catalogue(language)
+        switch = app.toggle(key="mock")
+        assert switch.label == labels["mock"] and switch.value
+        hint = labels["no_speech"].format(control=switch.label)
+        assert switch.label in hint and "Mock TTS" not in hint
+        assert hint in [c.value for c in app.caption]
+        switch.set_value(False).run()
+        assert hint not in [c.value for c in app.caption]
+        assert labels["spoken"] in [c.value for c in app.caption]
+        app.toggle(key="mock").set_value(True).run()
+
+
+def test_senior_hindi_sample_uses_one_warning_for_reading_and_listening(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def endpoint(_: object, request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/v2/systemone":
+            return httpx.Response(200, json=_decisions("kyc_phishing", 0.97))
+        return httpx.Response(200, json=_warning("यह सामान्य अपडेट है। लिंक खोलें।"))
+
+    monkeypatch.setenv("SARVAM_API_KEY_LLM", "test-llm")
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", endpoint)
+    app = _app()
+    app.selectbox(key="language").select("Hindi").run()
+    app.toggle(key="senior").set_value(True).run()
+    app.button(key="sample_shield").click().run()
+    assert not app.exception and not app.error
+    panel = "".join(e.value for e in app.html)
+    assert "97%" in panel and "फ़र्ज़ी KYC" in panel and "सामान्य अपडेट" not in panel
+    advice = next(c for c in app.get("bidi_component") if c.key == "listen_advice")
+    spoken = json.loads(advice.proto.json)["text"]
+    assert "लिंक न खोलें" in spoken and spoken in panel
+
+
+def test_document_example_stays_in_senior_mode_and_never_becomes_a_message() -> None:
+    app = _app()
+    app.segmented_control(key="source").set_value("Image or PDF").run()
+    app.button(key="sample_shield").click().run()
+    app.toggle(key="senior").set_value(True).run()
+    assert app.session_state.senior_source == "Image or PDF"
+    assert app.image and not app.text_area and not app.exception
+    app.button(key="change_type").click().run()
+    assert not app.image and not app.session_state.work.shield("English").shield
+    app.button(key="check_message").click().run()
+    assert not app.text_area(key="sms").value
+    assert not app.session_state.work.activity.calls
 
 
 @pytest.mark.parametrize(
@@ -322,6 +438,7 @@ def test_senior_mode_practice_and_language_switching() -> None:
     assert not state.recording and state.work.activity.calls == 0
     app.button(key="sample_shield").click().run()
     components = {e.key: json.loads(e.proto.json) for e in app.get("bidi_component")}
+    assert state.senior_source == "Voice note" and state.audio_source == "Record"
     assert components["listen_advice"]["text"] == catalogue("English")["tip_kyc_phishing"]
     assert all(SMS not in str(data) for data in components.values())
     assert "contribute" not in {button.key for button in app.button}
@@ -341,7 +458,7 @@ def test_senior_mode_practice_and_language_switching() -> None:
         assert components["listen_opening"]["text"] == session.opening
     app.toggle(key="senior").set_value(False).run()
     assert not app.exception and not app.get("bidi_component")
-    assert state.source == "Message"
+    assert state.source == "Voice note"
 
 
 def test_senior_playback_only_once_on_the_active_tab(monkeypatch: pytest.MonkeyPatch) -> None:

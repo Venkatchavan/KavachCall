@@ -27,10 +27,10 @@ from app.models.schemas import (
 )
 from app.modules.drill import DrillSession, DrillTurnResult, process_turn
 from app.modules.honeypot import Honeypot, review_message
-from app.modules.shield import Shield
+from app.modules.shield import Shield, ShieldInputError
 from app.prompts.personas import PersonaId
 from app.prompts.scenarios import ScenarioId
-from app.samples import SCAMMER, SMS, Mode, preview_transport
+from app.samples import SCAMMER, SMS, MediaSample, Mode, preview_transport
 from app.services.sarvam_client import SarvamClient, SarvamError
 
 Input = str | DocumentRequest | TranscriptionRequest
@@ -88,6 +88,7 @@ class View:
     last_turn: DrillTurnResult | None = None
     agent: Honeypot | None = None
     sample: bool = False
+    media_sample: MediaSample | None = None
     preview: bool = False
     error: str = ""
     limit: str = ""
@@ -180,22 +181,28 @@ class Workspace:
         mode: Mode,
         view: View,
         settings: Settings,
-        value: Input | None = None,
+        value: Input | MediaSample | None = None,
     ) -> None:
-        """Run one action. Only an omitted input selects a fixed example and enables preview."""
-        sample = value is None
-        source = value
+        """Allow preview only for an omitted input or an explicit built-in fixture."""
+        sample = value is None or isinstance(value, MediaSample)
+        if isinstance(value, MediaSample) and mode != "shield":
+            raise ValueError("Media samples belong to Shield.")
+        source = value.source() if isinstance(value, MediaSample) else value
         if mode == "drill":
             if view.drill is None or view.sample or (sample and view.drill.history):
                 raise ValueError("Start a new drill before switching to or from a sample.")
             if sample:
                 source = translate(view.language, f"sample_reply_{view.drill.scenario}")
-        elif sample:
+        elif source is None:
             source = SMS if mode == "shield" else SCAMMER
         assert source is not None
-        needs_voice = mode != "honeypot" and not settings.mock_tts
+        needs_voice = isinstance(source, TranscriptionRequest) or (
+            mode != "honeypot" and not settings.mock_tts
+        )
         preview = sample and (
-            not settings.sarvam_api_key_llm or (needs_voice and not settings.sarvam_api_key_voice)
+            not settings.sarvam_api_key_llm
+            or (needs_voice and not settings.sarvam_api_key_voice)
+            or (isinstance(source, DocumentRequest) and not settings.sarvam_api_key_doc)
         )
         view.error = ""
         view.limit = ""
@@ -203,6 +210,7 @@ class Workspace:
             view.shield = None
             view.clear_translation()
             view.sample = False
+            view.media_sample = value if isinstance(value, MediaSample) else None
             view.preview = False
             view.can_contribute = False
             view.contributed = False
@@ -215,11 +223,12 @@ class Workspace:
                     mode, view.language, scenario=view.drill.scenario if view.drill else None
                 )
                 # The isolated mock transport never opens sockets or uses live credentials.
+                marker = SecretStr("local-preview")
                 config = settings.model_copy(
                     update={
-                        "sarvam_api_key_llm": SecretStr("local-preview"),
-                        "sarvam_api_key_voice": None,
-                        "sarvam_api_key_doc": None,
+                        "sarvam_api_key_llm": marker,
+                        "sarvam_api_key_voice": marker,
+                        "sarvam_api_key_doc": marker,
                         "mock_tts": True,
                         "enable_cache": False,
                     }
@@ -281,10 +290,10 @@ class Workspace:
             await perform(preview)
             return
         try:
-            async with asyncio.timeout(7):
+            async with asyncio.timeout(15 if isinstance(value, MediaSample) else 7):
                 await perform(False)
         except LimitReached as exc:
             view.limit = exc.reason
             await perform(True)
-        except (TimeoutError, SarvamError):
+        except (TimeoutError, SarvamError, ShieldInputError):
             await perform(True)

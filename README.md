@@ -31,6 +31,10 @@ Open the app and click **Try Sample** in Shield. Read the warning, then choose
 category and your language carry over. Your message stays out of the drill.
 
 Each tab has a fictional sample you can try without uploading a file or recording your voice.
+In Shield, **Image or PDF → Try Sample** sends a built-in screenshot through
+Document AI. **Voice note → Try Sample** uses a short, synthetic English recording
+made with Bulbul and transcribed by Saaras. Both stay in the selected input mode
+and show the example alongside the result. A file you selected stays separate.
 For your own input, review the masked text or the file disclosure, then choose
 **Allow once** or **Cancel**. Each new message or attachment needs a new decision.
 
@@ -55,7 +59,7 @@ the pressure tactic in two sentences.
 
 > ಸಂದೇಶವು ತುರ್ತು ಒತ್ತಡ ಹೇರಿ ಬ್ಯಾಂಕ್ ವಿವರ ಕೇಳುತ್ತದೆ. ಲಿಂಕ್ ತೆರೆಯದೆ ನಿಮ್ಮ ಬ್ಯಾಂಕಿನಲ್ಲೇ ಪರಿಶೀಲಿಸಿ.
 
-The live wording can vary. The risk score describes one message. It cannot verify
+The live classification can vary. The risk score describes one message. It cannot verify
 the sender or establish the model's overall accuracy.
 
 **Senior mode** starts an empty Shield check with three large choices.
@@ -73,18 +77,19 @@ The [family card](#family-warning-cards) also supports Marathi, Punjabi and Odia
 
 ### Live results and sample previews
 
-Use the double arrow at the top left to open the sidebar. It holds **Mock TTS**,
+Use the double arrow at the top left to open the sidebar. It holds **Mute voice replies**,
 **Sarvam Telemetry** and **Clear session**.
 
 - **Live** in the Sarvam Telemetry panel means the app called a service. Live
   samples can use API credits. **Cached** means the app reused a previous result.
 - **Local preview · simulated responses** marks a [fixed example](app/samples.py).
   Samples can use this path when keys are missing, a service fails or a request
-  takes longer than seven seconds. Samples also work when a usage limit is reached.
+  exceeds seven seconds (15 seconds for media). Samples also work when a usage limit is reached.
   Custom messages never receive a sample verdict.
-- **Mock TTS** is on by default and skips Bulbul. Transcription and text analysis
-  can still be live. Turn it off and rerun Shield or Drill to hear the generated
-  reply. Senior mode requests playback once for a new reply on the active tab.
+- **Mute voice replies** is on by default (`MOCK_TTS=true`) and skips Bulbul.
+  Recording and transcription still work. Switch it off before the next check or
+  drill turn to hear the reply. The hint uses the switch's name in the selected
+  language. Senior mode requests playback once for a new reply on the active tab.
 
 ## 🚀 Run locally
 
@@ -304,7 +309,7 @@ check the masked preview and select **Allow once**.
 > Your bank KYC expires today. Your account will be frozen in 30 minutes.
 > Verify your details at `https://kyc-check.example/update`
 
-With **Mock TTS** on, look for live entries for `sarvam-prism` and `sarvam-105b`.
+With **Mute voice replies** on, look for live entries for `sarvam-prism` and `sarvam-105b`.
 Repeat **Analyze** and **Allow once** without changing the text, language or voice setting.
 With caching enabled, look for **Cached** under **Shield result**. The API call
 count should stay the same.
@@ -354,8 +359,13 @@ flowchart TB
 [Shield](app/modules/shield.py) accepts pasted text, screenshots, PDFs and voice
 notes. Document AI reads pages in order. Saaras detects the speaker's language
 independently of the selected output language. An empty transcript or incomplete
-document stops the check. Prism estimates risk while 105B explains the warning
-signs in parallel. Bulbul can read the validated explanation aloud.
+document stops the check. Prism estimates risk while 105B identifies warning
+signs in parallel. For high-risk results, Kavach displays only translated signs
+from a fixed list and selects a two-sentence warning based on the category and
+observed clues. The screen, Bulbul and Senior mode use the same warning. For
+example, a high-risk KYC message with a deadline and link gets advice to avoid
+the link and contact the bank directly, consistent with the
+[RBI's KYC fraud guidance](https://www.rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx?prid=57244).
 
 **How to read this result** shows the difference between a clue in the input
 and an interpretation. [Local checks](app/modules/assessment.py) look for links,
@@ -454,7 +464,11 @@ six turns or when the learner says they will hang up, block or report the caller
 
 The score starts at 100 and stops at zero. Each turn deducts 30 points for agreeing
 to send money, 25 each for sharing an OTP or PIN, 15 for an Aadhaar number and 5
-for a UPI ID. The Family Safe-Word Card explains how to choose a word privately.
+for a UPI ID. A local check supplements Prism for direct OTP disclosures.
+For example, “My made-up OTP is 000000” becomes “My made-up OTP is [SIX_DIGITS]”
+and costs 25 points even if both checks detect it. A six-digit value on its
+own doesn't trigger this rule. Other phrasings still depend on Prism.
+The Family Safe-Word Card explains how to choose a word privately.
 The word itself stays off the card.
 
 ### Honeypot

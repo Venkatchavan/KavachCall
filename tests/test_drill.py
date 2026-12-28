@@ -160,6 +160,74 @@ async def test_credentials_are_masked_and_card_is_shareable(
 
 
 @pytest.mark.parametrize(
+    "reply",
+    [
+        "My made-up OTP is 000000",
+        "Yes sir, the OTP is 000000",
+        "Here's my OTP: [SIX_DIGITS]",
+        "OTP = 000 000",
+        "000000 is my one-time password.",
+        "My one time code is 0000",
+        "Mera OTP 000000 hai",
+        "मेरा ओटीपी ०००००० है।",
+        "ನನ್ನ ಒಟಿಪಿ ೦೦೦೦೦೦",
+        "My test OTP is zero zero zero zero zero zero",
+    ],
+)
+async def test_masked_otp_disclosure_even_when_prism_misses_it(
+    client: SarvamClient, api: MockSarvam, reply: str
+) -> None:
+    session = DrillSession(scenario="kyc_urgent")
+    _queue(api)
+    await process_turn(session, reply, client)
+    assert session.user_mistakes == ("otp",)
+    score = evaluate_session(session)
+    assert score.scam_survival_score == 75 and len(score.did_wrong) == 1
+    assert not score.did_right
+    masked = session.history[0].user.message
+    assert not any(c.isdecimal() for c in masked) and "zero" not in masked
+    assert json.loads(json.loads(api.requests[0].content)["state"])["learner_reply"] == masked
+    assert all(masked not in request.content.decode() for request in api.requests[1:])
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "I won't give you my OTP 000000.",
+        "Never share an OTP like 000000.",
+        'The caller said "my OTP is 000000".',
+        "If my OTP is 000000, should I tell you?",
+        "Is my OTP 000000?",
+        "My OTP is not 000000.",
+        "My reference is 000000, not my OTP.",
+        "My PIN is 000000.",
+        "I won't share my OTP. My postcode is 000000.",
+        "[SIX_DIGITS]",
+        "मेरा ओटीपी नहीं बताऊंगा।",
+    ],
+)
+async def test_no_automatic_otp_penalty_for_non_disclosures(
+    client: SarvamClient, api: MockSarvam, reply: str
+) -> None:
+    session = DrillSession(scenario="kyc_urgent")
+    _queue(api)
+    await process_turn(session, reply, client)
+    assert not session.user_mistakes and evaluate_session(session).scam_survival_score == 100
+
+
+async def test_spoken_disclosure_deducted_once_when_both_checks_detect_it(
+    client: SarvamClient, api: MockSarvam
+) -> None:
+    session = DrillSession(scenario="kyc_urgent")
+    api.respond({"transcript": "My OTP is 000000", "language_code": "en-IN"})
+    _queue(api, "otp")
+    await process_turn(session, wav_bytes(), client)
+    assert session.history[0].user.message == "My OTP is [SIX_DIGITS]"
+    assert session.user_mistakes == ("otp",)
+    assert evaluate_session(session).scam_survival_score == 75
+
+
+@pytest.mark.parametrize(
     ("label", "score"),
     [("otp", 75), ("pin", 75), ("upi_id", 95), ("aadhaar", 85), ("transfer", 70)],
 )

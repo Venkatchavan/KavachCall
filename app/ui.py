@@ -32,7 +32,7 @@ from app.modules.shield import ShieldInputError
 from app.modules.upi import EXAMPLE, QRCheck, check_qr
 from app.prompts.personas import PersonaId
 from app.prompts.scenarios import ScenarioId
-from app.samples import SMS, Mode
+from app.samples import SMS, MediaSample, Mode
 from app.services.sarvam_client import SarvamError
 from app.ui_session import Input, Review, View, Workspace
 from app.uploads import AUDIO, DOCUMENTS, UploadError, prepare_upload
@@ -137,7 +137,10 @@ def _senior_changed() -> None:
     _dismiss()
     if S.senior:
         filled = S.get("sms") or any(S.get(key) for key in ("document", "recording", "voice"))
-        if S.get("sms") == SMS and S.work.shield(S.language).sample:
+        view = S.work.shield(S.language)
+        if view.media_sample is not None:
+            filled = True
+        elif S.get("sms") == SMS and view.sample:
             _reset("shield")
             filled = False
         # The segmented control is unmounted in Senior mode. Streamlit will
@@ -186,7 +189,7 @@ def _worker(
     mode: Mode,
     view: View,
     config: Settings,
-    value: Input | None,
+    value: Input | MediaSample | None,
     target: TranslationCode | None,
 ) -> None:
     """Run the callback in its own event loop without blocking the Streamlit script."""
@@ -276,16 +279,27 @@ def _submit(mode: Mode, sample: bool = False) -> None:
     if "job" in S:
         return
     _dismiss()
+    fixture = None
     if sample and mode == "shield":
-        if _source() != "Message" or S.get("sms") != SMS:
+        source = _source()
+        if source == QR:
+            return
+        if source in (MediaSample.DOCUMENT.value, MediaSample.VOICE.value):
+            fixture = MediaSample(source)
             _reset("shield")
-        S["senior_source" if S.senior else "source"] = "Message"
-        S.sms = SMS
+        else:
+            if source != "Message" or S.get("sms") != SMS:
+                _reset("shield")
+            if S.senior:
+                S.senior_source = "Message"
+            S.sms = SMS
+    elif mode == "shield" and _current_view(mode).sample:
+        _reset("shield")
     view = _current_view(mode)
     view.limit = ""
     view.error = ""
     if sample:
-        _start(mode, view, None)
+        _start(mode, view, fixture)
         return
     try:
         S.pending = Review.prepare(mode, view, _read_input(mode))
@@ -317,7 +331,11 @@ def _translate_warning(view: View, target: TranslationCode) -> None:
 
 
 def _start(
-    mode: Mode, view: View, value: Input | None, *, target: TranslationCode | None = None
+    mode: Mode,
+    view: View,
+    value: Input | MediaSample | None,
+    *,
+    target: TranslationCode | None = None,
 ) -> None:
     """Run a reviewed input or a built-in example outside the UI thread."""
     try:
@@ -574,8 +592,10 @@ def _audio(mode: Mode, data: bytes, silent: bool) -> None:
     """Keep hidden tabs quiet and never replay an older warning on a rerun."""
     if S.modes != t(mode):
         return
-    if silent:
-        st.caption(t("no_speech"))
+    if S.mock:
+        st.caption(t("no_speech").format(control=t("mock")))
+    elif silent:
+        st.caption(t("spoken"))
     else:
         st.audio(data, format="audio/wav", autoplay=S.get("play_once") == mode)
 
@@ -828,8 +848,19 @@ def _shield(work: Workspace) -> None:
         if _source() == QR:
             _qr_result(S.get("qr_check"), busy)
             return
+        if view.media_sample is not None:
+            media = view.media_sample.source()
+            if isinstance(media, DocumentRequest):
+                st.badge(f"{t('demo_label')} · {t('document')}", color="blue")
+                st.image(media.document, width="stretch")
+            elif S.modes == t("shield"):
+                st.badge(f"{t('demo_label')} · {t('voice')}", color="blue")
+                st.audio(media.audio, format="audio/mpeg")
         result = view.shield
         if not result:
+            if S.get("working_view") is view:
+                st.caption(t("checking"))
+                return
             st.html(f"""<div class="empty-result">
             <div class="inspection" aria-hidden="true"></div>
             <h3>{t("ready")}</h3><p>{t("try")}</p></div>""")
@@ -861,7 +892,9 @@ def _shield(work: Workspace) -> None:
             listen(
                 S.language,
                 "advice",
-                result.explanation if result.review_reason else t("tip_" + result.category),
+                result.explanation
+                if result.review_reason or result.category != "safe"
+                else t("tip_safe"),
                 advice=True,
             )
         st.caption(f"{result.latency_ms:,.0f} ms · {t('fraud')} · 1930 / cybercrime.gov.in")

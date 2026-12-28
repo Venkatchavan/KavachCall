@@ -53,6 +53,25 @@ _PROTECTIONS: dict[SafeAction, str] = {
     "ended_call": "Did the learner say they would hang up, block, or report the caller?",
 }
 
+# Match affirmative assignments only. A bare six-digit value could be a reference,
+# and a warning or a quotation containing an OTP is not necessarily a disclosure.
+_OTP_LABEL = (
+    r"(?:otp|one[- ]time (?:password|code|passcode)|ओटीपी|[ಒಓ]ಟಿಪಿ|ఓటీపీ|ஓடிபி|ഒടിപി|ઓટીપી|ওটিপি)"
+)
+_OTP_OWNER = r"(?:(?:my|the|mera|मेरा|ನನ್ನ|నా|என்|എന്റെ|મારો|আমার)\s+)?"
+_OTP_NAME = _OTP_OWNER + r"(?:(?:made[-‐‑ ]up|fake|dummy|test|practice|mock)\s+)?" + _OTP_LABEL
+_OTP_VALUE = r"\[(?:SIX_DIGITS|FOUR_DIGITS|SPOKEN_CODE)\]"
+_OTP_DISCLOSURE = re.compile(
+    r"(?:^|[.!;।\n])\s*"
+    r"(?:(?:yes|ok(?:ay)?|sure|alright|sir|ma['’]?am|हाँ|जी)[,\s]+){0,3}"
+    r"(?:here(?:['’]s| is) |it(?:['’]s| is) )?"
+    rf"(?:{_OTP_NAME}(?:\s+(?:code|number|you asked for))?(?:\s+(?:is|hai|है))?"
+    rf"\s*(?:[:=–-]\s*)?{_OTP_VALUE}"
+    rf"|{_OTP_VALUE}\s+(?:is\s+)?{_OTP_NAME})"
+    r"(?:\s+(?:hai|है|sir|जी))?\s*(?=$|[,.;!।])",
+    re.IGNORECASE,
+)
+
 _UNSAFE_LINE = re.compile(
     r"\d|@|://|www\.|\b(?:otp|pin|aadhaar|password|cvv|upi|qr|pay|transfer|send money)\b|"
     r"\b[\w-]+\.(?:com|in|org|net|io|app)\b|"
@@ -253,6 +272,10 @@ async def _assess(
         for key, answer in result.answers.items()
         if isinstance(answer, BinaryAnswer) and answer.noul > 0.5
     }
+    # The training details are fictional by design. Score the act of supplying
+    # the code even when Prism discounts it as made up. A set prevents double scoring.
+    if _OTP_DISCLOSURE.search(text):
+        observed.add("otp")
     return (
         tuple(key for key in _MISTAKES if key in observed),
         tuple(key for key in _PROTECTIONS if key in observed),

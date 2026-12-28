@@ -3,7 +3,24 @@
 import re
 
 from app.core.privacy import mask_text
-from app.models.schemas import ChoiceAnswer, ReviewReason, ShieldExplanation, Signal
+from app.i18n import catalogue
+from app.languages import Language
+from app.models.schemas import ChoiceAnswer, ReviewReason, ScamCategory, ShieldExplanation, Signal
+
+# The model selects signs. Only the app's translations of these keys can be shown.
+FLAG_KEYS = (
+    "Urgency",
+    "Threats",
+    "Impersonation",
+    "Secrecy",
+    "Payment request",
+    "Credential request",
+    "Phishing link",
+    "Remote access",
+    "Reward lure",
+    "flag_freeze",
+    "flag_link",
+)
 
 # Labels describe terms in masked evidence, never a conclusion about the sender.
 _TERMS: dict[Signal, re.Pattern[str]] = {
@@ -33,6 +50,25 @@ _CONTACT = re.compile(
 def signals(text: str) -> list[Signal]:
     """Extract only fixed labels, in a stable order, without retaining passages."""
     return [name for name, pattern in _TERMS.items() if pattern.search(text)]
+
+
+def risk_warning(
+    category: ScamCategory, flags: list[str], clues: list[Signal], language: Language
+) -> ShieldExplanation:
+    """Use reviewed wording for high risk, even if the independent writer reassures.
+
+    Choose the more specific KYC warning only when the input itself contains
+    both a link and a deadline. Do not render arbitrary flag text as a second
+    channel for instructions or reassurance.
+    """
+    labels = catalogue(language)
+    key = "tip_" + category
+    if category == "kyc_phishing" and "has_link" in clues and "has_deadline" in clues:
+        key = "sample_warning"
+    return ShieldExplanation(
+        explanation=labels[key],
+        red_flags=[labels[name] for name in dict.fromkeys(flags) if name in FLAG_KEYS],
+    )
 
 
 def review_reason(

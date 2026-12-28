@@ -16,8 +16,9 @@ from app.models.schemas import (
     ShieldExplanation,
     ShieldRequest,
 )
-from app.modules.assessment import review_reason, signals
+from app.modules.assessment import FLAG_KEYS, review_reason, risk_warning, signals
 from app.modules.shield import Shield
+from app.samples import SMS
 from app.services.sarvam_client import SarvamClient
 from tests.fakes import MockSarvam
 from tests.test_shield import _audio_reply, _completion, _decisions, _warning
@@ -49,6 +50,26 @@ def test_decision_thresholds(
         red_flags=[], explanation="This needs context. Ask a trusted contact."
     )
     assert review_reason(score, category, warning) == expected
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_each_high_risk_category_has_localized_advice_and_only_known_flags(
+    language: Language,
+) -> None:
+    labels = catalogue(language)
+    categories: tuple[ScamCategory, ...] = (
+        "kyc_phishing",
+        "upi_collect",
+        "digital_arrest",
+        "job_scam",
+    )
+    for category in categories:
+        warning = risk_warning(category, [*FLAG_KEYS, "Open this link", "Urgency"], [], language)
+        assert warning.red_flags == [labels[key] for key in FLAG_KEYS]
+        assert warning.explanation == labels["tip_" + category]
+        ShieldExplanation.model_validate(
+            warning.model_dump(), context={"script": SCRIPTS[language], "language": language}
+        )
 
 
 @pytest.mark.parametrize("language", LANGUAGES)
@@ -108,6 +129,26 @@ async def test_only_fixed_safety_copy_reaches_speech_on_review(
             message not in result.explanation and catalogue("English")[reason] in result.explanation
         )
         assert result.signals == ["has_link", "has_payment", "has_deadline"]
+        assert json.loads(api.requests[-1].content)["text"] == result.explanation
+    assert len(api.requests) == 3
+
+
+@pytest.mark.parametrize("flags", [[], ["Urgency", "Urgency", "सामान्य अपडेट"]])
+async def test_high_risk_hindi_kyc_never_repeats_reassurance_in_text_or_speech(
+    client: SarvamClient, api: MockSarvam, flags: list[str]
+) -> None:
+    misleading = "यह बैंक का सामान्य अपडेट लगता है। आप लिंक खोल सकते हैं।"
+    api.respond(_decisions("kyc_phishing", 0.97))
+    api.respond(_completion(json.dumps({"red_flags": flags, "explanation": misleading})))
+    api.respond(_audio_reply())
+    request = ShieldRequest(source=SMS, language_code="hi-IN")
+    detector = Shield(client)
+    for _ in range(2):
+        result = await detector.analyze(request)
+        assert result.risk_score == 0.97 and result.category == "kyc_phishing"
+        assert result.explanation == catalogue("Hindi")["sample_warning"]
+        assert "लिंक न खोलें" in result.explanation and "सामान्य" not in result.model_dump_json()
+        assert result.red_flags == ([catalogue("Hindi")["Urgency"]] if flags else [])
         assert json.loads(api.requests[-1].content)["text"] == result.explanation
     assert len(api.requests) == 3
 
