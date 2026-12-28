@@ -50,5 +50,21 @@
   "sample_reply_digital_arrest": "Parcel பற்றி phone இல் பேச மாட்டேன். Police இடம் நேரடியாக check செய்வேன்.",
   "sample_caller_digital_arrest": "Parcel case இன்று review க்கு வருகிறது.",
   "sample_reply_kyc_urgent": "Code share செய்ய மாட்டேன். Bank இல் நேரடியாக check செய்வேன்.",
-  "sample_caller_kyc_urgent": "Bank branch மூடும் நேரம் நெருங்கிவிட்டது."
+  "sample_caller_kyc_urgent": "Bank branch மூடும் நேரம் நெருங்கிவிட்டது.",
+  "on_call": "சந்தேகமான call இல் இருக்கிறேன்",
+  "hang_up": "இப்போதே call முடிக்கவும். பணம் அனுப்பாதீர்கள், code சொல்லாதீர்கள், phone control கொடுக்காதீர்கள்.",
+  "call_exit": "Call முடிக்கிறேன். எனக்குத் தெரிந்த number இல் அழைத்து verify செய்கிறேன்.",
+  "advisories": "Scam பற்றிய அதிகாரப்பூர்வ alerts",
+  "regional": "இந்தியாவில் scam trends",
+  "guided": "Hints உடன்",
+  "retry_turn": "கடைசி reply மீண்டும் கொடுங்கள்",
+  "coach": "பாதுகாப்பான reply",
+  "family_emergency": "குடும்பத்தில் emergency",
+  "opening_family_emergency": "Unknown number இலிருந்து உறவினர் என்று ஒருவர் அவசரமாகப் பணம் கேட்கிறார். என்ன செய்வீர்கள்?",
+  "sample_reply_family_emergency": "Call முடித்து உறவினரின் saved number இல் அழைத்துப் பார்ப்பேன்.",
+  "sample_caller_family_emergency": "நான் hospital இல் இருக்கிறேன், time குறைவு.",
+  "electricity": "மின்சார bill",
+  "opening_electricity": "Link மூலம் பாக்கி bill கட்டாவிட்டால் இரவு மின்சாரம் துண்டிக்கப்படும் என்கிறார்கள். என்ன சொல்வீர்கள்?",
+  "sample_reply_electricity": "அந்த link திறக்க மாட்டேன். மின்வாரிய app இல் bill பார்ப்பேன்.",
+  "sample_caller_electricity": "Office சீக்கிரம் மூடப் போகிறது, வேலை இன்னும் முடியவில்லை."
 }

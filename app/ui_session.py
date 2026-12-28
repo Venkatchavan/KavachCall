@@ -25,7 +25,7 @@ from app.models.schemas import (
     TranscriptionRequest,
     TranslationResult,
 )
-from app.modules.drill import DrillSession, DrillTurnResult, process_turn
+from app.modules.drill import Difficulty, DrillSession, DrillTurnResult, process_turn
 from app.modules.honeypot import Honeypot, review_message
 from app.modules.shield import Shield, ShieldInputError
 from app.prompts.personas import PersonaId
@@ -147,11 +147,13 @@ class Workspace:
         """Find the last result in the selected language."""
         return self.views.setdefault(("shield", language), View(language))
 
-    def training(self, language: Language, scenario: ScenarioId) -> View:
-        """Start a drill only when this scenario is opened for the first time."""
-        view = self.views.setdefault(("drill", language, scenario), View(language))
+    def training(
+        self, language: Language, scenario: ScenarioId, difficulty: Difficulty = "standard"
+    ) -> View:
+        """Keep progress separate for each language, scenario and difficulty."""
+        view = self.views.setdefault(("drill", language, scenario, difficulty), View(language))
         if view.drill is None:
-            view.drill = DrillSession(language=language, scenario=scenario)
+            view.drill = DrillSession(language=language, scenario=scenario, difficulty=difficulty)
         return view
 
     def counter(self, language: Language, persona: PersonaId) -> View:
@@ -189,7 +191,11 @@ class Workspace:
             raise ValueError("Media samples belong to Shield.")
         source = value.source() if isinstance(value, MediaSample) else value
         if mode == "drill":
-            if view.drill is None or view.sample or (sample and view.drill.history):
+            if (
+                view.drill is None
+                or view.sample
+                or (sample and (view.drill.history or view.drill.retrying))
+            ):
                 raise ValueError("Start a new drill before switching to or from a sample.")
             if sample:
                 source = translate(view.language, f"sample_reply_{view.drill.scenario}")

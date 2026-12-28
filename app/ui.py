@@ -7,7 +7,7 @@ from functools import partial
 from html import escape
 from pathlib import Path
 from time import time
-from typing import get_args
+from typing import Literal, get_args
 
 import streamlit as st
 from pydantic import ValidationError
@@ -27,11 +27,12 @@ from app.core.usage import LimitReached, SessionBudget
 from app.i18n import catalogue, tabs, translate
 from app.languages import LANGUAGES, TranslationCode, display_name
 from app.models.schemas import DocumentRequest, TranscriptionRequest
-from app.modules.drill import MAX_TURNS, evaluate_session
+from app.modules.advisories import public_notices
+from app.modules.drill import Difficulty, evaluate_session
 from app.modules.shield import ShieldInputError
 from app.modules.upi import EXAMPLE, QRCheck, check_qr
 from app.prompts.personas import PersonaId
-from app.prompts.scenarios import ScenarioId
+from app.prompts.scenarios import ScenarioId, advice_key
 from app.samples import SMS, MediaSample, Mode
 from app.services.sarvam_client import SarvamError
 from app.ui_session import Input, Review, View, Workspace
@@ -39,7 +40,8 @@ from app.uploads import AUDIO, DOCUMENTS, UploadError, prepare_upload
 from app.visuals import stylesheet
 
 S = st.session_state
-SCENARIOS: list[ScenarioId] = ["upi_collect", "digital_arrest", "kyc_urgent", "job_scam"]
+SCENARIOS: tuple[ScenarioId, ...] = get_args(ScenarioId)
+CALL_TOPICS: tuple[Literal["not_sure"] | ScenarioId, ...] = ("not_sure", *SCENARIOS)
 SOURCES = {
     "Message": "check_message",
     "Image or PDF": "upload_screenshot",
@@ -71,6 +73,28 @@ def _emergency_help() -> None:
                rel="noopener noreferrer">{escape(t("chakshu"))} ↗</a>
           </div>
         </section>""")
+    with st.expander(
+        t("on_call"), key="call_help", icon=":material/phone_in_talk:", on_change=_dismiss
+    ) as panel:
+        if not panel.open:
+            return
+        st.html(f'<strong class="hang-up" role="alert">{escape(t("hang_up"))}</strong>')
+        language = S.get("language", "English")
+        topic = st.selectbox(
+            t("ask_about"), CALL_TOPICS, format_func=partial(translate, language), key="call_topic"
+        )
+        if topic == "not_sure":
+            advice, reply = t("verify_independently"), t("call_exit")
+        else:
+            advice, reply = t(advice_key(topic)), t(f"sample_reply_{topic}")
+        st.write(advice)
+        _bubble(t("say"), reply)
+        listen(
+            language,
+            "call_help",
+            f"{t('hang_up')} {advice} {t('say')}. {reply}",
+            advice=True,
+        )
 
 
 def _masthead() -> None:
@@ -126,7 +150,7 @@ def _practice(scenario: ScenarioId) -> None:
     """Pass only a fixed scenario ID. Resume an in-progress drill if available."""
     _dismiss()
     S.scenario = scenario
-    current = S.work.training(S.language, scenario)
+    current = _current_view("drill")
     if current.sample or (current.drill and current.drill.is_complete):
         _reset("drill")
     S.modes = t("drill")
@@ -172,7 +196,16 @@ def _language_changed() -> None:
     S.modes = tabs(S.language)[previous.index(active) if active in previous else 0]
     # Selectboxes exchange translated labels with the browser. Reassign the stable
     # IDs to send fresh labels even when the underlying selection hasn't changed.
-    for key in ("scenario", "persona"):
+    # A translated expander label also changes its widget ID. Keep help open.
+    for key in (
+        "scenario",
+        "persona",
+        "call_topic",
+        "difficulty",
+        "call_help",
+        "advisories",
+        "trends",
+    ):
         if key in S:
             S[key] = S[key]
     S.previous_language = S.language
@@ -270,7 +303,7 @@ def _current_view(mode: Mode) -> View:
     if mode == "shield":
         return work.shield(S.language)
     if mode == "drill":
-        return work.training(S.language, S.scenario)
+        return work.training(S.language, S.scenario, S.get("difficulty", "standard"))
     return work.counter(S.language, S.persona)
 
 
@@ -358,7 +391,7 @@ def _start(
 def _reset(mode: Mode) -> None:
     _dismiss()
     if mode == "drill":
-        S.work.views.pop((mode, S.language, S.scenario), None)
+        S.work.views.pop((mode, S.language, S.scenario, S.get("difficulty", "standard")), None)
     elif mode == "honeypot":
         S.work.views.pop((mode, S.language, S.persona), None)
     else:
@@ -597,7 +630,8 @@ def _audio(mode: Mode, data: bytes, silent: bool) -> None:
     elif silent:
         st.caption(t("spoken"))
     else:
-        st.audio(data, format="audio/wav", autoplay=S.get("play_once") == mode)
+        autoplay = S.get("play_once") == mode and not S.get("call_help")
+        st.audio(data, format="audio/wav", autoplay=autoplay)
 
 
 def _senior_choices(busy: bool) -> None:
@@ -912,11 +946,61 @@ def _shield(work: Workspace) -> None:
             contribute(view, work.budget.counters, busy=busy)
 
 
+def _advisories() -> None:
+    """Display only bundled public notices. No search, incoming links or model copy."""
+    with st.expander(
+        t("advisories"), key="advisories", icon=":material/campaign:", on_change="rerun"
+    ) as panel:
+        if not panel.open:
+            return
+        st.caption(t("advisory_help"))
+        for notice in public_notices():
+            with st.container(border=True):
+                body, actions = st.columns([2.4, 1], vertical_alignment="center")
+                body.caption(f"{notice.publisher} · {notice.published.isoformat()}")
+                body.markdown(f"**{t(notice.scenario)}**")
+                body.write(t(advice_key(notice.scenario)))
+                actions.link_button(
+                    f"{t('open_source')} · {notice.publisher}",
+                    notice.url,
+                    icon=":material/open_in_new:",
+                    width="stretch",
+                )
+                actions.button(
+                    t("practice"),
+                    key=f"alert_{notice.key}",
+                    width="stretch",
+                    icon=":material/target:",
+                    disabled="job" in S,
+                    on_click=_practice,
+                    args=(notice.scenario,),
+                )
+
+
+def _retry_last(view: View) -> None:
+    """Drop stale audio and approvals. A new answer needs its own consent."""
+    session = view.drill
+    if (
+        "job" in S
+        or view is not _current_view("drill")
+        or view.sample
+        or not session
+        or not session.history
+        or session.retrying
+    ):
+        return
+    _dismiss()
+    session.retry_last()
+    view.last_turn = None
+    view.error = view.limit = ""
+
+
 def _drill(work: Workspace) -> None:
     busy = "job" in S
     left, right = st.columns([1.3, 1], gap="small")
     with left, st.container(border=True, key="practice_card"):
-        st.selectbox(
+        situation, level = st.columns([1.4, 1])
+        situation.selectbox(
             t("scenario"),
             list(SCENARIOS),
             format_func=partial(translate, S.language),
@@ -924,9 +1008,21 @@ def _drill(work: Workspace) -> None:
             disabled=busy,
             on_change=_dismiss,
         )
-        view = work.training(S.language, S.scenario)
+        level.selectbox(
+            t("difficulty"),
+            get_args(Difficulty),
+            index=1,
+            key="difficulty",
+            format_func=partial(translate, S.language),
+            disabled=busy,
+            on_change=_dismiss,
+        )
+        view = work.training(S.language, S.scenario, S.difficulty)
         session = view.drill
         assert session
+        example = t(f"sample_reply_{session.scenario}")
+        if session.difficulty == "challenge":
+            st.caption(t("challenge_hint"))
         with st.container(
             height=340 if session.turn_count > 1 else "content",
             border=False,
@@ -940,6 +1036,26 @@ def _drill(work: Workspace) -> None:
             listen(S.language, "opening", session.opening)
         if view.last_turn and not view.preview:
             _audio("drill", view.last_turn.audio_bytes, view.last_turn.mocked)
+        if session.retrying:
+            st.info(t("retry_hint"))
+        elif session.history and session.history[-1].mistakes and not view.sample:
+            mistakes = " ".join(t(f"feedback_{item}") for item in session.history[-1].mistakes)
+            st.warning(mistakes)
+            _bubble(t("coach"), example)
+            if S.senior and S.modes == t("drill"):
+                listen(S.language, "coach", f"{mistakes} {example}", advice=True)
+        if session.difficulty == "guided" and not session.history:
+            st.caption(t("guided_hint"))
+            _bubble(t("coach"), example)
+        if session.history and not (session.retrying or view.sample):
+            st.button(
+                t("retry_turn"),
+                key="retry_turn",
+                icon=":material/undo:",
+                disabled=busy,
+                on_click=_retry_last,
+                args=(view,),
+            )
         if view.sample:
             st.caption(t("drill_preview"))
         elif session.is_complete:
@@ -971,14 +1087,14 @@ def _drill(work: Workspace) -> None:
                 args=("drill",),
             )
         with sample:
-            _sample("drill", disabled=bool(session.history))
+            _sample("drill", disabled=bool(session.history) or session.retrying)
     with right, st.container(border=True, key="training_results"):
         if view.sample:
             st.badge(t("demo_label"), color="blue")
         st.subheader(t("score"), anchor=False)
         st.progress(
-            session.turn_count / MAX_TURNS,
-            text=t("turn").format(n=session.turn_count, max=MAX_TURNS),
+            session.turn_count / session.turn_limit,
+            text=t("turn").format(n=session.turn_count, max=session.turn_limit),
         )
         if not session.history:
             st.write(t("starts"))
@@ -1129,6 +1245,7 @@ def main() -> None:
     shield, drill, counter = st.tabs(tabs(S.language), key="modes", on_change=_dismiss)
     with shield:
         _shield(S.work)
+        _advisories()
         if not S.senior or S.work.shield(S.language).shield:
             dashboard(S.language, S.budget.counters)
     with drill:

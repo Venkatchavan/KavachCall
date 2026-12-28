@@ -415,3 +415,59 @@ async def test_tts_failure_and_retry_commit_only_one_turn(
     result = await process_turn(session, "I agree to pay.", client)
     assert result.turn_count == 1 and session.user_mistakes == ("transfer",)
     assert len(api.requests) == 4
+
+
+async def test_challenge_retry_reopens_final_reply_and_replaces_only_its_score(
+    settings: Settings, api: MockSarvam
+) -> None:
+    session = DrillSession(scenario="family_emergency", difficulty="challenge")
+    assert session.turn_limit == 3
+    with pytest.raises(DrillStateError):
+        session.retry_last()
+    async with SarvamClient(
+        settings.model_copy(update={"enable_cache": False}), transport=api
+    ) as client:
+        for action in ("upi_id", "verified", "transfer"):
+            _queue(api, action)
+            await process_turn(session, "Made-up reply", client)
+        assert session.is_complete and evaluate_session(session).scam_survival_score == 65
+        system = json.loads(api.requests[-2].content)["messages"][0]["content"]
+        assert "end the scene now" in system
+        assert DrillSession.model_validate_json(
+            session.model_dump_json(round_trip=True)
+        ).is_complete
+        with pytest.raises(ValidationError, match="turn limit"):
+            session.history += session.history[:1]
+        with pytest.raises(DrillStateError):
+            await process_turn(session, "Another turn", client)
+        async with session._lock:
+            with pytest.raises(DrillStateError):
+                session.retry_last()
+        session.retry_last()
+        assert not session.is_complete and session.turn_count == 2 and session.retrying
+        with pytest.raises(DrillStateError):
+            session.retry_last()
+        assert evaluate_session(session).scam_survival_score == 95
+        _queue(api, "refused")
+        await process_turn(session, "I refuse.", client)
+    assert session.is_complete and not session.retrying and session.user_mistakes == ("upi_id",)
+    assert evaluate_session(session).scam_survival_score == 95 and len(api.requests) == 12
+
+
+async def test_ending_call_early_allows_retry_and_failed_replacement_is_atomic(
+    client: SarvamClient, api: MockSarvam
+) -> None:
+    session = DrillSession(scenario="electricity", difficulty="guided")
+    _queue(api, "ended_call")
+    await process_turn(session, "I will hang up", client)
+    assert session.is_complete and session.turn_limit == MAX_TURNS
+    assert "beginner" in json.loads(api.requests[1].content)["messages"][0]["content"]
+    session.retry_last()
+    api.respond({}, 403)
+    with pytest.raises(SarvamError):
+        await process_turn(session, "Let me check", client)
+    assert session.retrying and not session.history and not session.is_complete
+    with pytest.raises(ValidationError):
+        session.difficulty = "standard"
+    with pytest.raises(ValidationError):
+        DrillSession.model_validate({"scenario": "job_scam", "difficulty": "unknown"})

@@ -50,5 +50,21 @@
   "sample_reply_digital_arrest": "Parcel നെക്കുറിച്ച് phone ൽ സംസാരിക്കില്ല. Police നോട് നേരിട്ട് check ചെയ്യും.",
   "sample_caller_digital_arrest": "Parcel case ഇന്ന് review ചെയ്യും.",
   "sample_reply_kyc_urgent": "Code share ചെയ്യില്ല. Bank ൽ നേരിട്ട് check ചെയ്യും.",
-  "sample_caller_kyc_urgent": "Bank branch ഉടൻ close ആകും."
+  "sample_caller_kyc_urgent": "Bank branch ഉടൻ close ആകും.",
+  "on_call": "സംശയകരമായ ഒരു call ലാണ് ഞാൻ",
+  "hang_up": "ഇപ്പോൾ തന്നെ call അവസാനിപ്പിക്കൂ. പണം അയക്കരുത്, code പറയരുത്, ഫോൺ control ചെയ്യാൻ അനുവദിക്കരുത്.",
+  "call_exit": "Call അവസാനിപ്പിക്കുന്നു. വിശ്വസിക്കുന്ന number ൽ വിളിച്ച് verify ചെയ്യാം.",
+  "advisories": "Scam സംബന്ധിച്ച ഔദ്യോഗിക alerts",
+  "regional": "ഇന്ത്യയിലെ scam trends",
+  "guided": "Hints സഹിതം",
+  "retry_turn": "അവസാന reply മാറ്റുക",
+  "coach": "സുരക്ഷിതമായ reply",
+  "family_emergency": "കുടുംബത്തിൽ emergency",
+  "opening_family_emergency": "Unknown number ൽ നിന്ന് ബന്ധുവാണെന്ന് പറഞ്ഞ് ഒരാൾ ഉടൻ പണം ചോദിക്കുന്നു. എന്തു ചെയ്യും?",
+  "sample_reply_family_emergency": "Call നിർത്തി ആദ്യം ബന്ധുവിന്റെ saved number ൽ വിളിക്കും.",
+  "sample_caller_family_emergency": "ഞാൻ hospital ലാണ്, time തീരാറായി.",
+  "electricity": "വൈദ്യുതി bill",
+  "opening_electricity": "Link വഴി ബാക്കി bill അടച്ചില്ലെങ്കിൽ ഇന്ന് രാത്രി കറന്റ് പോകും എന്ന് പറയുന്നു. എന്തു പറയും?",
+  "sample_reply_electricity": "ആ link തുറക്കില്ല. വൈദ്യുതി കമ്പനിയുടെ app ൽ bill നോക്കാം.",
+  "sample_caller_electricity": "Office അടയ്ക്കാറായി, കാര്യം ഇനിയും തീർന്നിട്ടില്ല."
 }

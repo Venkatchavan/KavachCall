@@ -24,6 +24,13 @@ The emergency panel stays above all three tools. The links work without sign-in,
 a file, API credits or an AI verdict. You choose whether to call or file a report.
 Kavach sends no case details through these links.
 
+**Still on a suspicious call?** Open **I’m on a suspicious call** at the top
+of any tab. The first instruction appears immediately. Choose a topic for a
+safe way to end the call, or leave it on **I’m not sure**. You can listen to
+the guidance using your device's speech feature. Kavach never listens to the
+call or asks for access to phone records, messages or contacts. This panel
+uses bundled text and needs no Sarvam request.
+
 ## 🎯 Try the three modes
 
 Open the app and click **Try Sample** in Shield. Read the warning, then choose
@@ -42,7 +49,7 @@ For your own input, review the masked text or the file disclosure, then choose
 | --- | --- | --- |
 | **Shield** | A bank KYC deadline | A risk estimate, warning signs and a two-sentence explanation |
 | **Shield → UPI QR** | A fictional ₹1,250 request | Which way money would move and the unverified recipient, without an API call |
-| **Drill** | Your selected scenario, from a parcel threat to a fake job offer | A matching refusal, the caller's tactics and a Family Safe-Word Card |
+| **Drill** | Six scenarios, including a relative in trouble and an electricity cutoff | Practice at three levels, immediate coaching, a retry and a Family Safe-Word Card |
 | **Honeypot** | A fake bank asking for a fee | An unsent draft, the extracted UPI ID and link, and a downloadable report |
 
 ### Choose a language or listen
@@ -124,7 +131,7 @@ instance, run `.venv/bin/python -m streamlit run app/ui.py --server.port 8502`.
 
 ## ⚙️ Configure Sarvam
 
-### Six Sarvam products
+### Seven Sarvam products
 
 | Product | Used by | Role | Environment variable |
 | --- | --- | --- | --- |
@@ -134,6 +141,7 @@ instance, run `.venv/bin/python -m streamlit run app/ui.py --server.port 8502`.
 | `bulbul:v4-flash`[^6] | Shield, Drill | Spoken warnings and practice replies | `SARVAM_API_KEY_VOICE` |
 | Document AI Parse[^7] | Shield | Text extraction from screenshots and PDFs | `SARVAM_API_KEY_DOC` |
 | `sarvam-translate:v1`[^14] | Shield family cards | Optional translation of the standard scam description | `SARVAM_API_KEY_LLM` |
+| [Managed Agents](https://docs.sarvam.ai/managed-agents/quickstart) | Maintainer command only | Optional search for official advisories to review | `SARVAM_API_KEY_LLM` |
 
 ### Local settings
 
@@ -326,7 +334,10 @@ flowchart TB
     accTitle: Kavach AI request flow
     accDescr: Shield analyses one item and can open a matching Drill without copying the message. Drill scores practice responses. Honeypot extracts evidence from a chat.
 
-    session["Streamlit session<br/>Choose a language"] --> help["Emergency links<br/>1930, NCRP, Chakshu"]
+    session["Streamlit session<br/>Choose a language"] --> help["Immediate call guidance<br/>1930, NCRP, Chakshu"]
+    search["Manual Managed Agents search"] --> drafts["Private drafts"]
+    drafts -->|Human review and Git publication| notices["Official notices in Shield"]
+    notices -->|Practice topic only| drill
     session --> media["File checks in a separate process"]
     media --> qr["UPI QR on Kavach<br/>No payment or Sarvam call"]
     qr -->|Practice scenario only| drill
@@ -345,7 +356,8 @@ flowchart TB
     warning -->|Category and language| drill
     warning -->|Optional, standard description only| translation["Sarvam Translate"]
     translation --> card(["Review family card and choose whether to share"])
-    practise --> score(["Score and safe-word card"])
+    practise --> score(["Coaching, score and safe-word card"])
+    score -->|Retry with fresh consent| review
     extract --> report(["Draft and incident report"])
 
     classDef module fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#1e3a5f
@@ -437,9 +449,48 @@ Check the wording and language before sharing. Translation can make mistakes.
 it yourself.[^13] **Save image** creates a 1080 × 1080 PNG in your browser.
 Both use the same warning shown in the preview.
 
-### Regional scam trends
+### Official scam advisories
 
-Open **Regional scam trends** under Shield. Filter by one of six broad regions or
+Open **Official scam advisories** in Shield for dated notices and links to the
+original publication. Kavach supplies a safety tip in the selected language and a
+button to practise the situation. The three built-in references cover
+[digital arrest](https://www.pib.gov.in/PressReleseDetailm.aspx?PRID=2355644&lang=1&reg=3),
+[electricity scams](https://www.pib.gov.in/PressReleasePage.aspx?PRID=2025970&lang=2&reg=48)
+and [fake KYC updates](https://rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx?prid=57244).
+Dates refer to the original publications. These references stay available
+independently of the search service. Visitors never trigger a search.
+
+#### Refresh the notices as a maintainer
+
+Run these commands from the repository root. Discovery is optional, uses Sarvam
+credits and requires Managed Agents access. The public app has no search or
+approval controls.
+
+```sh
+python -m app.alerts discover --live --topic digital_arrest
+python -m app.alerts review
+```
+
+1. Pick one of `digital_arrest`, `upi_collect`, `kyc_urgent`, `job_scam`,
+   `family_emergency` or `electricity`. The [search client](app/services/advisory_search.py)
+   sends a fixed query about that topic and a date range. No user data enters the
+   search. The command reserves one local budget unit, creates a temporary private
+   agent and removes it after the run. Actual provider charges depend on tool and
+   model usage. There is no schedule or automatic retry.
+2. [Domain restrictions](https://docs.sarvam.ai/managed-agents/features/built-in-tools)
+   limit search to PIB, RBI and CERT-In. Kavach accepts at most five
+   [structured results](https://docs.sarvam.ai/managed-agents/features/structured-outputs)
+   with a supported topic, a direct publication URL and a date in the last 90
+   days. The private queue in `data/pending-advisories.json` stays out of Git.
+3. Open each original source and verify its publisher, date, topic and relevance.
+   Type `APPROVE` for that item, `REJECT` to discard it, or press Enter to defer.
+   Review the diff of [approved notices](app/assets/reviewed-advisories.json),
+   then commit and push that file to publish. Search results expire 90 days after
+   publication. Remove an incorrect record from that file and redeploy to retract it.
+
+### Scam trends across India
+
+Open **Scam trends across India** under Shield. Filter by one of six broad regions or
 turn on **Show fictional data** to explore a separate demo. Live charts count
 voluntary checks over the last 30 days. A region and scam type need at least
 three contributions together to appear in any chart or total. The figures cannot
@@ -452,15 +503,26 @@ your location. Samples and cached classifications are excluded.
 
 ### Drill
 
-[Drill](app/modules/drill.py) offers [four scenarios](app/prompts/scenarios.py)
-covering digital arrest, a UPI collect request, urgent KYC and a recruiter asking
-for an advance fee. Use invented details.
+[Drill](app/modules/drill.py) offers [six scenarios](app/prompts/scenarios.py)
+covering digital arrest, a UPI collect request, urgent KYC, recruitment fees,
+a family emergency and a threatened electricity cutoff. Use invented details.
+
+| Difficulty | Maximum replies | What changes |
+| --- | --- | --- |
+| Guided | 6 | Start with a safe example and practise with shorter, simpler cues. |
+| Standard | 6 | Respond independently and see feedback after each mistake. |
+| Challenge | 3 | Identify the pressure and decide how to respond in fewer turns. |
+
 **Try Sample** uses the current scenario and language for both the example
 refusal and the practice caller. The example score belongs to that scripted
 reply. Choose **New drill** to try your own. An active conversation disables
-its own sample button and keeps its history when you switch scenarios.
-One learner reply and one practice response count as a turn. The drill ends after
-six turns or when the learner says they will hang up, block or report the caller.
+its own sample button. Each language, scenario and difficulty keeps separate
+progress. A drill ends when the learner ends the call or reaches the turn limit.
+
+After a mistake, Kavach explains the risk and shows a safer reply.
+**Retry last reply** reopens even the final turn, removing that exchange and
+its score change. Earlier turns stay intact. Enter and approve a new answer to
+replace it. A retry cannot recall data already sent or refund a provider charge.
 
 The score starts at 100 and stops at zero. Each turn deducts 30 points for agreeing
 to send money, 25 each for sharing an OTP or PIN, 15 for an Aadhaar number and 5
@@ -491,7 +553,7 @@ API also accepts an original `received_at` timestamp.
 Remove personal details before typing or selecting a file. Streamlit runs on the
 Kavach host. Masking happens there, after the browser sends the input to Kavach.
 The review step controls onward transfer to Sarvam. Cancelling makes no service
-request. Changing the input, tool, language, scenario or persona cancels the review.
+request. Changing the input, tool, language, scenario, difficulty or persona cancels the review.
 **Allow once** covers one analysis, including any retries and enabled voice output.
 
 | Input | What happens after approval |
@@ -529,9 +591,10 @@ make check   # Ruff lint and formatting checks, then strict mypy
 
 Run pytest directly with `.venv/bin/python -m pytest -q`. To check just the
 Streamlit interface, use `.venv/bin/python -m pytest -q tests/test_ui.py`.
-The suite checks Cloud startup in an isolated interpreter, all 60 combinations
+The suite checks Cloud startup in an isolated interpreter, all 90 combinations
 of language and drill scenario, Senior mode choices, [family translation](tests/test_family.py),
-file conversion, voice routing, card contents, regional privacy and
+file conversion, voice routing, call guidance, [advisory review](tests/test_advisories.py),
+retry scoring, card contents, regional privacy and
 concurrent requests against the same daily limit. Security tests cover encrypted
 database migration, missing secrets, denied operator access, code reuse,
 concurrent sign-ins, expiry and sign-out. Privacy

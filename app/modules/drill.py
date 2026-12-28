@@ -1,4 +1,4 @@
-"""An in-app, six-turn scam awareness drill with local scoring."""
+"""Scenario-based scam awareness practice with local scoring and turn retries."""
 
 import asyncio
 import json
@@ -37,6 +37,8 @@ from app.prompts.scenarios import FEEDBACK, LANGUAGES, SCENARIOS, DrillLanguage,
 from app.services.sarvam_client import SarvamClient, SarvamError
 
 MAX_TURNS = 6
+Difficulty = Literal["guided", "standard", "challenge"]
+_TURN_LIMIT: dict[Difficulty, int] = {"guided": MAX_TURNS, "standard": MAX_TURNS, "challenge": 3}
 Mistake = Literal["otp", "pin", "upi_id", "aadhaar", "transfer"]
 SafeAction = Literal["refused", "verified", "ended_call"]
 _PENALTIES: dict[Mistake, int] = {"otp": 25, "pin": 25, "upi_id": 5, "aadhaar": 15, "transfer": 30}
@@ -115,8 +117,10 @@ class DrillSession(StrictModel):
     session_id: UUID4 = Field(default_factory=uuid4, frozen=True)
     scenario: ScenarioId = Field(frozen=True)
     language: DrillLanguage = Field(default="English", frozen=True)
+    difficulty: Difficulty = Field(default="standard", frozen=True)
     history: tuple[DrillExchange, ...] = Field(default=(), max_length=MAX_TURNS, repr=False)
     _lock: asyncio.Lock = PrivateAttr(default_factory=asyncio.Lock)
+    _retrying: bool = PrivateAttr(default=False)
 
     @field_validator("language", mode="before")
     @classmethod
@@ -135,6 +139,8 @@ class DrillSession(StrictModel):
         """Check restored exchanges against the configured scenario and closing rules."""
         if "scenario" not in info.data or "language" not in info.data:
             return history
+        if len(history) > _TURN_LIMIT[info.data.get("difficulty", "standard")]:
+            raise ValueError("History exceeds the turn limit for this difficulty")
         scenario = SCENARIOS[info.data["scenario"]]
         language = LANGUAGES[info.data["language"]]
         for number, turn in enumerate(history, start=1):
@@ -169,9 +175,26 @@ class DrillSession(StrictModel):
         return tuple(mistake for exchange in self.history for mistake in exchange.mistakes)
 
     @property
+    def turn_limit(self) -> int:
+        """Return the same limit for the caller, progress display and scorecard."""
+        return _TURN_LIMIT[self.difficulty]
+
+    @property
+    def retrying(self) -> bool:
+        """Indicate that the learner is replacing their most recent reply."""
+        return self._retrying
+
+    def retry_last(self) -> None:
+        """Reopen the last exchange and discard its score and dialogue together."""
+        if self._lock.locked() or not self.history or self._retrying:
+            raise DrillStateError("No completed reply available to retry.")
+        self.history = self.history[:-1]
+        self._retrying = True
+
+    @property
     def is_complete(self) -> bool:
         """Indicate that no more replies can be submitted."""
-        return self.turn_count >= MAX_TURNS or bool(
+        return self.turn_count >= self.turn_limit or bool(
             self.history and "ended_call" in self.history[-1].safe_actions
         )
 
@@ -288,7 +311,7 @@ async def _caller_line(
     """Generate a labeled role-play response from decisions, never learner secrets."""
     scenario = SCENARIOS[session.scenario]
     language = LANGUAGES[session.language]
-    closing = "ended_call" in actions or session.turn_count + 1 == MAX_TURNS
+    closing = "ended_call" in actions or session.turn_count + 1 == session.turn_limit
     prompt = (
         "You are acting in a consent-based anti-fraud practice drill. "
         f"Fictional role: {scenario.persona} Speak in {language.style}. "
@@ -306,6 +329,10 @@ async def _caller_line(
             "running out of time today. Use words like 'soon' or 'today'. Omit clock times, "
             "dates, digits and quantities. Adapt that idea to the role and requested language."
         )
+    if session.difficulty == "guided":
+        prompt += " Use plain, familiar words and one short clause for a beginner."
+    elif session.difficulty == "challenge":
+        prompt += " Use a distinct situation from the previous lines. Avoid repeating a cue."
     if session.language in MIX_INSTRUCTIONS:
         prompt += "\n" + MIX_INSTRUCTIONS[session.language]
     # Only application-generated labels and previous fictional lines reach the actor.
@@ -354,7 +381,7 @@ async def process_turn(
         Labeled text, WAV bytes, and updated session progress.
 
     Raises:
-        DrillStateError: If the learner has ended the call or completed six exchanges.
+        DrillStateError: If the learner has ended the call or reached the turn limit.
         ValueError: If the learner input is empty or invalid.
         SarvamError: If a provider request or response validation fails.
     """
@@ -377,6 +404,7 @@ async def process_turn(
             tactics=tuple(line.tactics),
         )
         session.history += (exchange,)
+        session._retrying = False
         return DrillTurnResult(
             reply=message,
             audio_bytes=speech.audio,

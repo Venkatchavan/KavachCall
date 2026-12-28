@@ -11,8 +11,15 @@ from app.languages import VoiceCode as VoiceCode
 
 DrillLanguage = SupportedLanguage
 
-ScenarioId = Literal["digital_arrest", "upi_collect", "kyc_urgent", "job_scam"]
+ScenarioId = Literal[
+    "upi_collect", "digital_arrest", "kyc_urgent", "job_scam", "family_emergency", "electricity"
+]
 Tactic = Literal["Urgency", "Authority", "Fear"]
+
+
+def advice_key(scenario: ScenarioId) -> str:
+    """Locate the fixed protective advice shared by call help and official notices."""
+    return "tip_kyc_phishing" if scenario == "kyc_urgent" else f"tip_{scenario}"
 
 
 @dataclass(frozen=True)
@@ -60,6 +67,18 @@ SCENARIOS: dict[ScenarioId, Scenario] = {
         tactics=("Authority", "Urgency", "Fear"),
         opening_tactics=("Authority", "Fear"),
         openings={lang: catalogue(lang)["opening_kyc_urgent"] for lang in SUPPORTED},
+    ),
+    "family_emergency": Scenario(
+        persona="A fictional relative who says they are stuck at a hospital.",
+        tactics=("Urgency", "Fear"),
+        opening_tactics=("Fear", "Urgency"),
+        openings={lang: catalogue(lang)["opening_family_emergency"] for lang in SUPPORTED},
+    ),
+    "electricity": Scenario(
+        persona="A fictional utility clerk whose office is closing soon.",
+        tactics=("Urgency", "Authority", "Fear"),
+        opening_tactics=("Authority", "Urgency", "Fear"),
+        openings={lang: catalogue(lang)["opening_electricity"] for lang in SUPPORTED},
     ),
 }
 

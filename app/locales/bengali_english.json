@@ -50,5 +50,21 @@
   "sample_reply_digital_arrest": "Parcel নিয়ে phone এ কথা বলব না। Police এর কাছে নিজেই check করব।",
   "sample_caller_digital_arrest": "Parcel case এর review আজই হবে।",
   "sample_reply_kyc_urgent": "Code share করব না। Bank এ সরাসরি check করব।",
-  "sample_caller_kyc_urgent": "Bank branch এখনই বন্ধ হবে।"
+  "sample_caller_kyc_urgent": "Bank branch এখনই বন্ধ হবে।",
+  "on_call": "আমি সন্দেহজনক call এ আছি",
+  "hang_up": "এখনই call কাটুন। টাকা পাঠাবেন না, code বলবেন না, ফোনের control দেবেন না।",
+  "call_exit": "Call কাটছি। আমার চেনা number এ ফোন করে verify করব।",
+  "advisories": "Scam নিয়ে সরকারি alerts",
+  "regional": "ভারতে scam trends",
+  "guided": "Hints নিয়ে",
+  "retry_turn": "শেষ reply আবার দিন",
+  "coach": "আরও নিরাপদ reply",
+  "family_emergency": "পরিবারে emergency",
+  "opening_family_emergency": "Unknown number থেকে কেউ আত্মীয় সেজে বলছেন বিপদে পড়েছেন, এখনই টাকা চাই। কী করবেন?",
+  "sample_reply_family_emergency": "Call কেটে আত্মীয়ের saved number এ আগে ফোন করব।",
+  "sample_caller_family_emergency": "আমি hospital এ আছি, time ফুরিয়ে আসছে।",
+  "electricity": "বিদ্যুৎ bill",
+  "opening_electricity": "Link দিয়ে বাকি bill না দিলে রাতে বিদ্যুৎ কেটে দেবে বলে ফোন এসেছে। কী বলবেন?",
+  "sample_reply_electricity": "ওই link খুলব না। বিদ্যুৎ সংস্থার app এ bill দেখব।",
+  "sample_caller_electricity": "Office বন্ধ হয়ে যাবে শিগগিরই, কাজ এখনও বাকি।"
 }

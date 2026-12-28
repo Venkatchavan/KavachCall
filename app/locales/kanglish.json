@@ -50,5 +50,21 @@
   "sample_reply_digital_arrest": "Parcel ಬಗ್ಗೆ phone ನಲ್ಲಿ ಮಾತಾಡುವುದಿಲ್ಲ. Police ಬಳಿ ನಾನೇ check ಮಾಡುತ್ತೇನೆ.",
   "sample_caller_digital_arrest": "Parcel case ಇಂದೇ review ಗೆ ಬರಲಿದೆ.",
   "sample_reply_kyc_urgent": "ನನ್ನ code ಹೇಳುವುದಿಲ್ಲ. Bank ಬಳಿ ನಾನೇ check ಮಾಡುತ್ತೇನೆ.",
-  "sample_caller_kyc_urgent": "Bank branch ಇನ್ನೇನು close ಆಗುತ್ತದೆ."
+  "sample_caller_kyc_urgent": "Bank branch ಇನ್ನೇನು close ಆಗುತ್ತದೆ.",
+  "on_call": "ನಾನು ಅನುಮಾನಾಸ್ಪದ call ನಲ್ಲಿದ್ದೇನೆ",
+  "hang_up": "ಈಗಲೇ call ಕಟ್ ಮಾಡಿ. ಹಣ ಕಳುಹಿಸಬೇಡಿ, code ಹೇಳಬೇಡಿ ಮತ್ತು ಫೋನಿನ control ಯಾರಿಗೂ ಕೊಡಬೇಡಿ.",
+  "call_exit": "ಈಗ call ಮುಗಿಸುತ್ತೇನೆ. ನನಗೆ ನಂಬಿಕೆಯಿರುವ number ಗೆ ಕರೆ ಮಾಡಿ check ಮಾಡುತ್ತೇನೆ.",
+  "advisories": "Scam ಬಗ್ಗೆ ಅಧಿಕೃತ alerts",
+  "regional": "ಭಾರತದಲ್ಲಿನ scam trends",
+  "guided": "Hints ಜೊತೆಗೆ",
+  "retry_turn": "ಕೊನೆಯ reply ಮತ್ತೆ ಕೊಡಿ",
+  "coach": "ಸುರಕ್ಷಿತ reply",
+  "family_emergency": "ಕುಟುಂಬದಲ್ಲಿ emergency",
+  "opening_family_emergency": "Unknown number ನಿಂದ ಸಂಬಂಧಿ ಎಂದು ಹೇಳಿ ಯಾರೋ ತುರ್ತಾಗಿ ಹಣ ಕೇಳುತ್ತಾರೆ. ಏನು ಮಾಡುತ್ತೀರಿ?",
+  "sample_reply_family_emergency": "ಮೊದಲು call ಕಟ್ ಮಾಡಿ ಸಂಬಂಧಿಯ saved number ಗೆ ಕರೆ ಮಾಡುತ್ತೇನೆ.",
+  "sample_caller_family_emergency": "ನಾನು hospital ನಲ್ಲಿ ಇದ್ದೇನೆ, time ಕಡಿಮೆ ಇದೆ.",
+  "electricity": "ವಿದ್ಯುತ್ bill",
+  "opening_electricity": "Link ಮೂಲಕ ಬಾಕಿ bill ಕಟ್ಟದಿದ್ದರೆ ರಾತ್ರಿ ವಿದ್ಯುತ್ ಕಡಿತ ಎನ್ನುತ್ತಾರೆ. ಏನು ಹೇಳುತ್ತೀರಿ?",
+  "sample_reply_electricity": "ನಾನು link ತೆರೆಯುವುದಿಲ್ಲ. ವಿದ್ಯುತ್ ಕಂಪನಿಯ app ನಲ್ಲಿ bill check ಮಾಡುತ್ತೇನೆ.",
+  "sample_caller_electricity": "Office ಮುಚ್ಚುವ ಸಮಯ ಹತ್ತಿರವಾಗಿದೆ, ಇನ್ನೂ ಕೆಲಸ ಬಾಕಿ ಇದೆ."
 }

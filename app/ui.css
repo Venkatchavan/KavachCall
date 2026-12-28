@@ -45,6 +45,11 @@
   background: #ffede4; color: #9b3512; border-radius: 2rem; text-decoration: none;}
 .hotline::before {content: ""; mask: var(--art-phone) center/contain no-repeat; background: currentColor; width: .95rem; height: .95rem;}
 .urgent-help a.hotline:hover {background: #ffdfce;}
+.st-key-call_help details {background: #fff6ef; border: 1px solid #f7c5a9; border-radius: 1rem;}
+.st-key-call_help summary {min-height: 3rem; color: #8b3213;}
+.st-key-call_help summary p {font-weight: 650; font-size: 1.08rem;}
+.hang-up {display: block; color: #832e13; font-size: clamp(1.18rem, 2vw, 1.5rem); line-height: 1.5;}
+.st-key-call_help .bubble {margin: 0; background: white; font-size: 1.17rem;}
 .intro {
   position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: center;
   min-height: 12rem; padding: 1.85rem 43% 1.85rem clamp(1.5rem, 3.4vw, 3.25rem);

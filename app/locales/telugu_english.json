@@ -50,5 +50,21 @@
   "sample_reply_digital_arrest": "Parcel గురించి phone లో మాట్లాడను. Police దగ్గర నేనే check చేస్తాను.",
   "sample_caller_digital_arrest": "Parcel case review ఈరోజే ఉంది.",
   "sample_reply_kyc_urgent": "Code share చేయను. Bank లో నేనే check చేస్తాను.",
-  "sample_caller_kyc_urgent": "Bank branch కాసేపట్లో close అవుతుంది."
+  "sample_caller_kyc_urgent": "Bank branch కాసేపట్లో close అవుతుంది.",
+  "on_call": "నేను అనుమానాస్పద call లో ఉన్నాను",
+  "hang_up": "ఇప్పుడే call కట్ చేయండి. డబ్బు పంపకండి, code చెప్పకండి, phone control ఇవ్వకండి.",
+  "call_exit": "ఇప్పుడు call ముగిస్తాను. నాకు నమ్మకమైన number కి చేసి verify చేస్తాను.",
+  "advisories": "Scam గురించి అధికారిక alerts",
+  "regional": "భారత్‌లో scam trends",
+  "guided": "Hints తో",
+  "retry_turn": "చివరి reply మళ్లీ ఇవ్వండి",
+  "coach": "సురక్షితమైన reply",
+  "family_emergency": "కుటుంబంలో emergency",
+  "opening_family_emergency": "Unknown number నుంచి బంధువునని చెప్పి వెంటనే డబ్బు అడిగారు. ఏం చేస్తారు?",
+  "sample_reply_family_emergency": "ముందు call కట్ చేసి బంధువు saved number కి ఫోన్ చేస్తాను.",
+  "sample_caller_family_emergency": "నేను hospital లో ఉన్నాను, time తక్కువగా ఉంది.",
+  "electricity": "కరెంట్ bill",
+  "opening_electricity": "Link ద్వారా బాకీ bill చెల్లించకపోతే రాత్రి కరెంట్ తీసేస్తామన్నారు. ఏం చెబుతారు?",
+  "sample_reply_electricity": "ఆ link తెరవను. విద్యుత్ సంస్థ app లో bill check చేస్తాను.",
+  "sample_caller_electricity": "Office మూసే సమయం దగ్గరపడింది, పని ఇంకా మిగిలింది."
 }

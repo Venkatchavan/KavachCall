@@ -23,6 +23,8 @@ from app.core.telemetry import measure, observe
 from app.i18n import catalogue, tabs
 from app.languages import LANGUAGES, VOICES, display_name
 from app.models.schemas import DocumentRequest, TelemetryMetric
+from app.modules.advisories import public_notices
+from app.modules.drill import evaluate_session
 from app.prompts.scenarios import ScenarioId
 from app.samples import SMS, Language, MediaSample, Mode, preview_transport
 from app.ui_session import Workspace
@@ -765,6 +767,98 @@ def test_emergency_survives_invalid_settings(monkeypatch: pytest.MonkeyPatch) ->
     app = _app()
     assert app.error and "Call 1930" in _emergency(app)
     assert "bad" not in app.error[0].value
+    app.session_state.call_help = True
+    app.run()
+    assert not app.exception and app.selectbox(key="call_topic").value == "not_sure"
+    assert any(catalogue("English")["hang_up"] in item.value for item in app.html)
+
+
+def test_call_help_uses_only_localized_reviewed_copy(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DAILY_CREDIT_LIMIT", "0")
+    app = _app()
+    app.text_area(key="sms").set_value("Private text").run()
+    app.session_state.call_help = True
+    app.run()
+    assert len(app.selectbox(key="call_topic").options) == 7
+    app.selectbox(key="call_topic").select("family_emergency").run()
+    for lang in LANGUAGES:
+        app.selectbox(key="language").select(lang).run()
+        assert not app.exception and app.session_state.call_topic == "family_emergency"
+        labels = catalogue(lang)
+        data = {e.key: json.loads(e.proto.json) for e in app.get("bidi_component")}
+        speech = data["listen_call_help"]
+        assert speech["lang"] == VOICES[lang] and "Private text" not in speech["text"]
+        for key in ("hang_up", "tip_family_emergency", "sample_reply_family_emergency"):
+            assert labels[key] in speech["text"]
+    app.selectbox(key="call_topic").select("kyc_urgent").run()
+    assert not app.exception and not app.get("audio_input")
+    assert not app.session_state.work.activity.calls and not Settings().usage_db.exists()
+
+
+def test_official_links_and_practice_are_distinct_from_voluntary_trends() -> None:
+    app = _app()
+    app.selectbox(key="language").select("Kannada").run()
+    app.session_state.advisories = True
+    app.run()
+    assert not app.exception and not app.metric
+    assert {notice.url for notice in public_notices()} <= {
+        item.proto.url for item in app.get("link_button")
+    }
+    app.button(key="alert_PIB-2025970").click().run()
+    state = app.session_state
+    assert not app.exception and state.modes == tabs("Kannada")[1]
+    assert state.scenario == "electricity"
+    assert not state.work.training("Kannada", "electricity").drill.history
+    assert not state.work.activity.calls and not Settings().usage_db.exists()
+
+
+def test_difficulty_coaching_and_retry_require_fresh_review(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def endpoint(_: object, request: httpx.Request) -> httpx.Response:
+        return await preview_transport(
+            "drill", "English", scenario="electricity"
+        ).handle_async_request(request)
+
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", endpoint)
+    monkeypatch.setenv("SARVAM_API_KEY_LLM", "test-llm")
+    app = _app()
+    state = app.session_state
+    labels = catalogue("English")
+    app.selectbox(key="scenario").select("electricity").run()
+    assert state.difficulty == "standard"
+    app.chat_input(key="learner").set_value("First draft").run()
+    assert "pending" in state
+    app.selectbox(key="difficulty").select("guided").run()
+    assert "pending" not in state and any(labels["coach"] in e.value for e in app.html)
+    app.selectbox(key="difficulty").select("challenge").run()
+    assert not any(labels["coach"] in e.value for e in app.html)
+    view = state.work.training("English", "electricity", "challenge")
+    app.chat_input(key="learner").set_value("My made-up OTP is 000000").run()
+    assert not view.drill.history
+    _approve(app)
+    assert evaluate_session(view.drill).scam_survival_score == 75
+    assert any(labels["feedback_otp"] in e.value for e in app.warning)
+    assert any(labels["coach"] in e.value for e in app.html)
+    app.selectbox(key="difficulty").select("standard").run()
+    assert not state.work.training("English", "electricity").drill.history
+    app.selectbox(key="difficulty").select("challenge").run()
+    app.chat_input(key="learner").set_value("Another draft").run()
+    assert "pending" in state
+    calls = state.work.activity.calls
+    app.button(key="retry_turn").click().run()
+    assert not app.exception and "pending" not in state
+    assert view.last_turn is None and not view.drill.history
+    assert app.button(key="sample_drill").disabled and not app.get("audio")
+    app.chat_input(key="learner").set_value("I will check directly").run()
+    assert state.work.activity.calls == calls and "pending" in state
+    _approve(app)
+    assert view.drill.turn_count == 1 and evaluate_session(view.drill).scam_survival_score == 100
+    assert not any(labels["coach"] in e.value for e in app.html)
+    app.button(key="new_drill").click().run()
+    app.button(key="sample_drill").click().run()
+    assert "retry_turn" not in {button.key for button in app.button}
+    assert state.work.training("English", "electricity", "challenge").sample
 
 
 def test_shield_review_can_be_cancelled_replaced_or_cleared(

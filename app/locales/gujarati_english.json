@@ -50,5 +50,21 @@
   "sample_reply_digital_arrest": "Parcel વિશે phone પર વાત નહીં કરું. Police પાસે જાતે check કરીશ.",
   "sample_caller_digital_arrest": "Parcel case નો review આજે જ છે.",
   "sample_reply_kyc_urgent": "Code share નહીં કરું. Bank સાથે જાતે check કરીશ.",
-  "sample_caller_kyc_urgent": "Bank branch હમણાં બંધ થવાની છે."
+  "sample_caller_kyc_urgent": "Bank branch હમણાં બંધ થવાની છે.",
+  "on_call": "હું શંકાસ્પદ call પર છું",
+  "hang_up": "હમણાં call કાપો. પૈસા ન મોકલો, code ન કહો અને કોઈને ફોનનું control ન આપો.",
+  "call_exit": "હું call મૂકું છું. મારા trusted number પર ફોન કરીને verify કરીશ.",
+  "advisories": "Scam અંગે સત્તાવાર alerts",
+  "regional": "ભારતમાં scam trends",
+  "guided": "Hints સાથે",
+  "retry_turn": "છેલ્લો reply ફરી આપો",
+  "coach": "વધુ સુરક્ષિત reply",
+  "family_emergency": "કુટુંબમાં emergency",
+  "opening_family_emergency": "Unknown number પરથી કોઈ સગું હોવાનું કહીને તાત્કાલિક પૈસા માગે છે. શું કરશો?",
+  "sample_reply_family_emergency": "હું call મૂકીને સગાના saved number પર ફોન કરીશ.",
+  "sample_caller_family_emergency": "હું hospital માં છું અને time ઓછો છે.",
+  "electricity": "વીજળીનું bill",
+  "opening_electricity": "Link થી બાકી bill નહીં ભરો તો રાતે વીજળી કપાશે એવું કહે છે. શું કહેશો?",
+  "sample_reply_electricity": "હું link નહીં ખોલું. વીજ કંપનીની app માં bill જોઈશ.",
+  "sample_caller_electricity": "Office બંધ થવાનો સમય થઈ ગયો છે અને કામ બાકી છે."
 }
