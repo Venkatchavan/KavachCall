@@ -1,9 +1,9 @@
-# Streamlit interface (including stateful expanders), media and server
+# Streamlit interface and server
 streamlit==1.69.0
-Pillow==13.0.0
 uvicorn==0.58.0
 
-# File preparation and UPI QR recognition run outside the Streamlit process.
+# Image and voice examples, upload preparation and UPI QR recognition
+Pillow==13.0.0
 av==18.1.1
 pypdfium2==5.16.1
 zxing-cpp==3.2.2
