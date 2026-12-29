@@ -1,3 +1,79 @@
+Kavach AI Source-Available Evaluation License 1.0
+
+Copyright (c) 2026 Venkat Chavan N. All rights reserved except as stated below.
+
+Scope and ownership
+
+This license covers the original Kavach AI code and documentation that
+Venkat Chavan N releases under these terms (the "Software"). Venkat Chavan N
+retains ownership and may sell the Software or license it on other terms.
+
+Earlier MIT releases
+
+Kavach AI was released under the MIT License through Git commit
+e2f666f5fc81a87decc784b50471d8e3352825b5, inclusive. All rights granted
+under MIT for that material remain in effect, including for unchanged
+portions carried forward into later versions. The MIT notice reproduced
+below and earlier references to MIT in the documentation do not extend
+that grant to new code or changes released under this evaluation license.
+
+Permitted evaluation
+
+Venkat Chavan N grants you a worldwide, non-exclusive, royalty-free license
+to inspect, download, privately copy, build, run and test the Software for
+personal, noncommercial evaluation. Hackathon organizers, judges and
+technical reviewers may also perform these actions to evaluate the
+submission, including through automated tests.
+
+Keep this license and all copyright notices in any copies you make under
+this grant. This grant is nontransferable and lasts for the duration of
+copyright unless it ends earlier because you breach its terms.
+
+Commercial licensing and other uses
+
+Any use beyond this grant requires prior written permission from Venkat
+Chavan N. This includes commercial use, sale, sublicensing, redistribution,
+hosting the Software for others, modifying it, creating derivative works
+or incorporating it into another product or service.
+
+Sarvam API keys and other model providers
+
+This license includes no API keys, credits or rights to third-party models
+or services. Sarvam publishes some model weights under separate licenses.
+Those licenses do not grant access to Sarvam's hosted APIs. To run live
+Sarvam features in your own installation, use your own authorized Sarvam
+API keys and keep them confidential. Sarvam's terms, usage limits and
+applicable charges govern those requests.
+
+You may use models and APIs you own or are authorized to use, including
+proprietary ones, within the permissions granted above or by a separate
+written agreement. The current integration targets Sarvam. Connecting a
+different provider may require code changes. The permission requirements
+above for modifying or commercially using the Software still apply.
+
+For integration guidance or licensing inquiries, contact Venkat Chavan N
+through https://github.com/Venkatchavan/KavachCall/issues
+Issues are public. Never post API keys or other confidential information.
+
+Other rights
+
+Nothing here limits rights under the earlier MIT grant, applicable law
+or GitHub's Terms of Service, including viewing and forking a public
+repository on GitHub. Third-party software, fonts, icons and services
+remain subject to their respective licenses and terms.
+
+Disclaimer
+
+To the fullest extent permitted by law, the Software is provided "as is",
+without express or implied warranties, including merchantability, fitness
+for a particular purpose and noninfringement. To the same extent, the
+copyright holder is not liable for claims, damages or other liability
+arising from use of or inability to use the Software.
+
+------------------------------------------------------------------------
+Historical notice for material previously released under MIT only
+------------------------------------------------------------------------
+
 MIT License
 
 Copyright (c) 2026 Venkat Chavan N
