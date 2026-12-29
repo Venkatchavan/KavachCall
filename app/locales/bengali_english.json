@@ -66,5 +66,13 @@
   "electricity": "বিদ্যুৎ bill",
   "opening_electricity": "Link দিয়ে বাকি bill না দিলে রাতে বিদ্যুৎ কেটে দেবে বলে ফোন এসেছে। কী বলবেন?",
   "sample_reply_electricity": "ওই link খুলব না। বিদ্যুৎ সংস্থার app এ bill দেখব।",
-  "sample_caller_electricity": "Office বন্ধ হয়ে যাবে শিগগিরই, কাজ এখনও বাকি।"
+  "sample_caller_electricity": "Office বন্ধ হয়ে যাবে শিগগিরই, কাজ এখনও বাকি।",
+  "trusted": "Family সুরক্ষা",
+  "trust_add": "Contact যোগ করুন",
+  "trust_ask": "Help চান",
+  "trust_warn": "Warning দিন",
+  "trust_request": "একটি call বা message নিয়ে সন্দেহ হচ্ছে। একসঙ্গে check করতে আমার চেনা number এ ফোন করো।",
+  "trust_open": "WhatsApp খুলুন",
+  "bench": "Accuracy বিবরণ",
+  "bench_export": "Examples ডাউনলোড করুন"
 }

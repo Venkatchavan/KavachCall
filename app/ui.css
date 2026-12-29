@@ -194,6 +194,21 @@
 .trend-row b {font-variant-numeric: tabular-nums;}
 .st-key-trends [data-testid="stMetricValue"] {font-size: 1.5rem; white-space: normal;}
 .st-key-trends [data-testid="stMetricValue"] > div {white-space: normal; line-height: 1.4;}
+.bench-metrics, .bench-cases {display: grid; gap: .75rem; margin: 0; grid-template-columns: repeat(2,minmax(0,1fr));}
+.bench-metrics {grid-template-columns: repeat(4,minmax(0,1fr)); padding: 0;}
+.bench-metrics div {border-radius: .9rem; padding: .95rem 1.1rem; background: var(--tint); color: var(--blue);}
+.bench-metrics div:first-child {background: #252b50; color: white;}
+.bench-metrics dt {font-size: .93rem; font-weight: 540;}
+.bench-metrics dd {font-size: 1.85rem; font-weight: 650; margin: .15rem 0 0; font-variant-numeric: tabular-nums;}
+.bench-row {border: 1px solid var(--rule); border-radius: .95rem; padding: 1rem; overflow-wrap: anywhere;}
+.bench-row header {display: flex; flex-wrap: wrap; gap: .35rem; align-items: baseline; justify-content: space-between;}
+.bench-row b {color: var(--blue); font-size: .94rem;}
+.bench-row small {color: var(--muted);}
+.bench-row p {margin: .45rem 0 0; line-height: 1.55;}
+@media (max-width: 690px) {
+  .bench-metrics {grid-template-columns: repeat(2,minmax(0,1fr));}
+  .bench-cases {grid-template-columns: 1fr;}
+}
 
 /* Secondary preferences and session telemetry. */
 [data-testid="stSidebar"] {border-right: 1px solid var(--rule);}

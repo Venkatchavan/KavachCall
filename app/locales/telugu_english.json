@@ -66,5 +66,13 @@
   "electricity": "కరెంట్ bill",
   "opening_electricity": "Link ద్వారా బాకీ bill చెల్లించకపోతే రాత్రి కరెంట్ తీసేస్తామన్నారు. ఏం చెబుతారు?",
   "sample_reply_electricity": "ఆ link తెరవను. విద్యుత్ సంస్థ app లో bill check చేస్తాను.",
-  "sample_caller_electricity": "Office మూసే సమయం దగ్గరపడింది, పని ఇంకా మిగిలింది."
+  "sample_caller_electricity": "Office మూసే సమయం దగ్గరపడింది, పని ఇంకా మిగిలింది.",
+  "trusted": "Family రక్షణ",
+  "trust_add": "Contact జోడించండి",
+  "trust_ask": "Help అడగండి",
+  "trust_warn": "Warning ఇవ్వండి",
+  "trust_request": "ఒక call లేదా message పై అనుమానంగా ఉంది. కలిసి check చేయడానికి నా పాత number కు కాల్ చేయండి.",
+  "trust_open": "WhatsApp తెరవండి",
+  "bench": "Accuracy వివరాలు",
+  "bench_export": "Examples డౌన్‌లోడ్ చేయండి"
 }

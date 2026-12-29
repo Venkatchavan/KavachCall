@@ -6,6 +6,7 @@ from concurrent.futures import Future, ThreadPoolExecutor, wait
 from functools import partial
 from html import escape
 from pathlib import Path
+from secrets import token_hex
 from time import time
 from typing import Literal, get_args
 
@@ -20,6 +21,7 @@ if __name__ == "__main__":
         sys.path.insert(0, project_root)
 
 from app._media_worker import AUDIO_MIB, DOCUMENT_MIB
+from app.benchmark_ui import accuracy_dashboard
 from app.community import PRACTICE, contribute, dashboard, listen, share_card
 from app.config import Settings
 from app.core.security import Event, authenticate_operator, operator_metrics, record
@@ -35,6 +37,7 @@ from app.prompts.personas import PersonaId
 from app.prompts.scenarios import ScenarioId, advice_key
 from app.samples import SMS, MediaSample, Mode
 from app.services.sarvam_client import SarvamError
+from app.trusted import trusted_contacts
 from app.ui_session import Input, Review, View, Workspace
 from app.uploads import AUDIO, DOCUMENTS, UploadError, prepare_upload
 from app.visuals import stylesheet
@@ -97,12 +100,27 @@ def _emergency_help() -> None:
         )
 
 
+def _toggle_contacts() -> None:
+    """Keep the browser component mounted between visits within this session."""
+    _dismiss()
+    if "contact_epoch" not in S:
+        S.contact_epoch = token_hex(16)
+    S.contacts_open = not S.get("contacts_open", False)
+
+
 def _masthead() -> None:
     """Keep primary accessibility and language controls within reach on mobile."""
     with st.container(key="masthead", horizontal=True, vertical_alignment="center", gap="medium"):
         st.html(
             '<div class="brand"><span aria-hidden="true"></span>Kavach AI</div>',
             width="stretch",
+        )
+        st.button(
+            t("trusted"),
+            key="family_access",
+            icon=":material/close:" if S.get("contacts_open") else ":material/group:",
+            type="primary" if S.get("contacts_open") else "secondary",
+            on_click=_toggle_contacts,
         )
         st.toggle(
             t("senior"),
@@ -205,6 +223,9 @@ def _language_changed() -> None:
         "call_help",
         "advisories",
         "trends",
+        "accuracy",
+        "case_language",
+        "case_label",
     ):
         if key in S:
             S[key] = S[key]
@@ -1236,6 +1257,8 @@ def main() -> None:
         S.work = Workspace(settings, S.budget)
     _masthead()
     _emergency_help()
+    if "contact_epoch" in S:
+        trusted_contacts(S.language, visible=S.contacts_open, epoch=S.contact_epoch)
     _sidebar(S.work, settings)
     if S.senior:
         st.html('<div class="senior-mode" aria-hidden="true"></div>')
@@ -1248,6 +1271,7 @@ def main() -> None:
         _advisories()
         if not S.senior or S.work.shield(S.language).shield:
             dashboard(S.language, S.budget.counters)
+        accuracy_dashboard(S.language)
     with drill:
         _drill(S.work)
     with counter:

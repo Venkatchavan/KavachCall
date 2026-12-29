@@ -66,5 +66,13 @@
   "electricity": "ವಿದ್ಯುತ್ bill",
   "opening_electricity": "Link ಮೂಲಕ ಬಾಕಿ bill ಕಟ್ಟದಿದ್ದರೆ ರಾತ್ರಿ ವಿದ್ಯುತ್ ಕಡಿತ ಎನ್ನುತ್ತಾರೆ. ಏನು ಹೇಳುತ್ತೀರಿ?",
   "sample_reply_electricity": "ನಾನು link ತೆರೆಯುವುದಿಲ್ಲ. ವಿದ್ಯುತ್ ಕಂಪನಿಯ app ನಲ್ಲಿ bill check ಮಾಡುತ್ತೇನೆ.",
-  "sample_caller_electricity": "Office ಮುಚ್ಚುವ ಸಮಯ ಹತ್ತಿರವಾಗಿದೆ, ಇನ್ನೂ ಕೆಲಸ ಬಾಕಿ ಇದೆ."
+  "sample_caller_electricity": "Office ಮುಚ್ಚುವ ಸಮಯ ಹತ್ತಿರವಾಗಿದೆ, ಇನ್ನೂ ಕೆಲಸ ಬಾಕಿ ಇದೆ.",
+  "trusted": "Family ರಕ್ಷಣೆ",
+  "trust_add": "Contact ಸೇರಿಸಿ",
+  "trust_ask": "Help ಕೇಳಿ",
+  "trust_warn": "Warning ಕೊಡಿ",
+  "trust_request": "ಒಂದು call ಅಥವಾ message ಬಗ್ಗೆ ಅನುಮಾನವಿದೆ. ಒಟ್ಟಿಗೆ check ಮಾಡಲು ನನ್ನ ಎಂದಿನ number ಗೆ ಕರೆ ಮಾಡಿ.",
+  "trust_open": "WhatsApp ತೆರೆಯಿರಿ",
+  "bench": "Accuracy ವಿವರ",
+  "bench_export": "Examples ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ"
 }

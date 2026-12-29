@@ -188,7 +188,11 @@ async def test_evaluation_exercises_shield_without_sample_fallback(
             api.respond({}, 403)
             continue
         api.respond(
-            _completion(json.dumps({"red_flags": [], "explanation": "No certainty. Verify first."}))
+            _completion(
+                json.dumps(
+                    {"red_flags": [], "explanation": catalogue(case.language)["sample_warning"]}
+                )
+            )
         )
     config = settings.model_copy(update={"enable_cache": False, "mock_tts": True})
     async with SarvamClient(config, transport=api) as client:

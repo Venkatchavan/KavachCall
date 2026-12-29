@@ -795,6 +795,36 @@ def test_call_help_uses_only_localized_reviewed_copy(monkeypatch: pytest.MonkeyP
     assert not app.session_state.work.activity.calls and not Settings().usage_db.exists()
 
 
+def test_trusted_contacts_receive_only_fixed_text_and_forget_on_clear() -> None:
+    app = _app()
+    secret = "Sensitive text from a user"
+    app.text_area(key="sms").set_value(secret).run()
+    app.button(key="analyze").click().run()
+    assert "pending" in app.session_state
+    app.button(key="family_access").click().run()
+    assert "pending" not in app.session_state
+    epoch = app.session_state.contact_epoch
+    for language in LANGUAGES:
+        app.selectbox(key="language").select(language).run()
+        assert not app.exception
+        component = next(c for c in app.get("bidi_component") if c.key == "trusted_book")
+        payload = json.loads(component.proto.json)
+        assert payload["visible"] and payload["epoch"] == epoch
+        assert set(payload) == {"epoch", "visible", "labels", "topics"}
+        assert payload["labels"]["trust_request"] == catalogue(language)["trust_request"]
+        assert len(payload["topics"]) == 6 and secret not in component.proto.json
+        assert all("1930" in topic["text"] for topic in payload["topics"])
+    app.button(key="family_access").click().run()
+    assert not app.session_state.contacts_open
+    app.button(key="family_access").click().run()
+    assert app.session_state.contact_epoch == epoch
+    app.sidebar.button[0].click().run()
+    assert "contact_epoch" not in app.session_state and not app.get("bidi_component")
+    app.button(key="family_access").click().run()
+    assert app.session_state.contact_epoch != epoch
+    assert not app.session_state.work.activity.calls and not Settings().usage_db.exists()
+
+
 def test_official_links_and_practice_are_distinct_from_voluntary_trends() -> None:
     app = _app()
     app.selectbox(key="language").select("Kannada").run()

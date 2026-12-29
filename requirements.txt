@@ -1,4 +1,4 @@
-# Streamlit interface and server
+# Streamlit interface, browser-only trusted contacts and offline benchmark dashboard
 streamlit==1.69.0
 uvicorn==0.58.0
 

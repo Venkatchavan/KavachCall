@@ -66,5 +66,13 @@
   "electricity": "மின்சார bill",
   "opening_electricity": "Link மூலம் பாக்கி bill கட்டாவிட்டால் இரவு மின்சாரம் துண்டிக்கப்படும் என்கிறார்கள். என்ன சொல்வீர்கள்?",
   "sample_reply_electricity": "அந்த link திறக்க மாட்டேன். மின்வாரிய app இல் bill பார்ப்பேன்.",
-  "sample_caller_electricity": "Office சீக்கிரம் மூடப் போகிறது, வேலை இன்னும் முடியவில்லை."
+  "sample_caller_electricity": "Office சீக்கிரம் மூடப் போகிறது, வேலை இன்னும் முடியவில்லை.",
+  "trusted": "Family பாதுகாப்பு",
+  "trust_add": "Contact சேர்க்கவும்",
+  "trust_ask": "Help கேட்க",
+  "trust_warn": "Warning கொடுக்க",
+  "trust_request": "ஒரு call அல்லது message பற்றிச் சந்தேகமாக உள்ளது. சேர்ந்து check செய்ய எனது வழக்கமான number இல் அழைக்கவும்.",
+  "trust_open": "WhatsApp திறக்கவும்",
+  "bench": "Accuracy விவரம்",
+  "bench_export": "Examples பதிவிறக்கவும்"
 }

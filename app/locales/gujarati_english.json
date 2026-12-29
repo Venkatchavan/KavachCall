@@ -66,5 +66,13 @@
   "electricity": "વીજળીનું bill",
   "opening_electricity": "Link થી બાકી bill નહીં ભરો તો રાતે વીજળી કપાશે એવું કહે છે. શું કહેશો?",
   "sample_reply_electricity": "હું link નહીં ખોલું. વીજ કંપનીની app માં bill જોઈશ.",
-  "sample_caller_electricity": "Office બંધ થવાનો સમય થઈ ગયો છે અને કામ બાકી છે."
+  "sample_caller_electricity": "Office બંધ થવાનો સમય થઈ ગયો છે અને કામ બાકી છે.",
+  "trusted": "Family સુરક્ષા",
+  "trust_add": "Contact ઉમેરો",
+  "trust_ask": "Help માગો",
+  "trust_warn": "Warning આપો",
+  "trust_request": "એક call કે message વિશે શંકા છે. સાથે check કરવા મારા કાયમી number પર ફોન કરો.",
+  "trust_open": "WhatsApp ખોલો",
+  "bench": "Accuracy ની વિગતો",
+  "bench_export": "Examples ડાઉનલોડ કરો"
 }

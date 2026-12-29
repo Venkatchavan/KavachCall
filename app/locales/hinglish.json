@@ -232,5 +232,13 @@
   "electricity": "बिजली का bill",
   "opening_electricity": "Caller कहता है कि link से बकाया bill नहीं भरा तो आज रात बिजली काट देंगे। क्या कहेंगे?",
   "sample_reply_electricity": "मैं link नहीं खोलूँगा। बिजली कंपनी के app में bill check करूँगा।",
-  "sample_caller_electricity": "Office जल्द बंद हो जाएगा और काम अभी बाकी है।"
+  "sample_caller_electricity": "Office जल्द बंद हो जाएगा और काम अभी बाकी है।",
+  "trusted": "Family की सुरक्षा",
+  "trust_add": "Contact जोड़ें",
+  "trust_ask": "Help माँगें",
+  "trust_warn": "Warning दें",
+  "trust_request": "एक call या message पर शक है। मेरे पुराने number पर call करें ताकि हम मिलकर check कर सकें।",
+  "trust_open": "WhatsApp खोलें",
+  "bench": "Accuracy की जाँच",
+  "bench_export": "Examples डाउनलोड करें"
 }

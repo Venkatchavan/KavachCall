@@ -52,6 +52,31 @@ For your own input, review the masked text or the file disclosure, then choose
 | **Drill** | Six scenarios, including a relative in trouble and an electricity cutoff | Practice at three levels, immediate coaching, a retry and a Family Safe-Word Card |
 | **Honeypot** | A fake bank asking for a fee | An unsent draft, the extracted UPI ID and link, and a downloadable report |
 
+### Family Protection
+
+Open **Family Protection** at the top of any tab. Add up to five trusted
+people by nickname and mobile number. Use ten digits for an Indian mobile
+or include the country code with a leading + for an international number.
+Choose a contact by name and the last four digits. **Call** opens your dialler.
+**Ask for help** prepares a callback request. **Warn them** lets you choose
+one of six scam types and review a warning in the selected language.
+
+The contacts stay in this tab's memory. You can close and reopen the panel.
+Remove an entry, reload the page or use **Clear session** to forget it.
+Kavach never imports your address book. Only **Open WhatsApp** passes the
+recipient and the reviewed draft to WhatsApp. You decide whether to send it
+there. Drafts use fixed wording and exclude your input, links from the
+suspect message, uploaded files and analysis history.
+
+### Accuracy dashboard
+
+Open **Shield → Accuracy dashboard** to explore [192 fictional text messages](app/assets/shield-cases.csv).
+Each of eight languages has 16 scam examples and eight benign examples.
+Filter by language and expected label, page through the examples or download
+the selection as a CSV. The dashboard works offline and never runs a model.
+The 128 scam labels and 64 benign labels describe the test set. No accuracy
+score is shown without results from a separate evaluation.
+
 ### Choose a language or listen
 
 The language menu at the top offers **15 choices** across all three modes. Pick English, Kannada,
@@ -563,6 +588,7 @@ request. Changing the input, tool, language, scenario, difficulty or persona can
 | UPI QR | The separate QR reader runs on the Kavach host without an onward transfer. |
 | Recording or voice note | Saaras receives rebuilt, unmasked audio for transcription. The app masks extracted speech and document text before language-model analysis and skips the raw extraction cache. |
 | Honeypot message | The extractor receives masked text with numbered references. Original sender indicators can appear in your session and report. The draft selector receives approved phrase choices and context about the conversation. |
+| Family Protection | Contact details stay in the browser until you choose a dialler or WhatsApp handoff. Kavach and Sarvam receive no contact list. |
 
 Masking can miss details such as names and addresses, or remove information useful
 for detection. For sensitive media, type an anonymised summary instead. Keep any
@@ -587,6 +613,7 @@ The tests use mocked HTTP responses and Streamlit AppTest.[^10]
 make run     # Offline startup check
 make test    # Full pytest suite
 make check   # Ruff lint and formatting checks, then strict mypy
+node --test tests/trusted.test.mjs  # Contact and draft validation with Node.js 22.16+
 ```
 
 Run pytest directly with `.venv/bin/python -m pytest -q`. To check just the
@@ -600,15 +627,27 @@ database migration, missing secrets, denied operator access, code reuse,
 concurrent sign-ins, expiry and sign-out. Privacy
 tests inspect mocked outgoing requests and verify cancellation in the UI.
 
-### Optional live check for missed scams and false alarms
+### Reproduce the dashboard
 
-Run `python -m app.evaluate` to inspect eight [fictional cases](app/evaluate.py)
-without any API calls. Run `python -m app.evaluate --live` to assess them with
-the configured LLM key. This normally uses 16 paid API requests, plus any retries.
-Voice synthesis and caching are disabled. The report counts missed scams, false
-alarms, wrong categories, withheld verdicts and errors separately. The cases in
-English, Hindi and Kannada are a small regression check. They cannot measure
-real-world accuracy or replace an independent evaluation.
+Run `python -m app.evaluate` to list the 192 cases locally without credentials
+or API calls. The [evaluator](app/evaluate.py) uses the same labels as the
+dashboard. The four scam categories cover police impersonation, UPI collect
+requests, fake KYC and job offers. Benign cases include legitimate reminders
+and safety advice that mention similar topics.
+
+**Optional paid evaluation for maintainers.** Only
+`python -m app.evaluate --live --output shield-results.json` submits the
+messages to Sarvam. Budget for 384 model requests plus any retries. The
+command respects the configured local request limits and disables voice
+synthesis and caching. Review the report before deliberately including it
+as `app/assets/shield-results.json` in a build.
+
+The dashboard rejects an incomplete report or one for a different set of
+messages or labels. It divides exact category matches by the number of
+decisions, shows decision coverage and counts missed scams, false alarms,
+wrong scam categories, withheld verdicts and errors separately. A withheld
+verdict or error does not count toward the denominator. The same calculation
+applies to a filtered subset.
 
 <details>
 <summary>Call the modules from Python</summary>
@@ -666,9 +705,10 @@ License. The navigation and input icons are from
 
 ## 🛠️ Evaluation still needed
 
-The automated tests check app behaviour with controlled responses. Measuring
-missed scams and false alarms requires a separate set of labelled scam and
-legitimate messages for each language and input type.
+The automated tests use controlled responses. The fictional examples include
+parallel scenarios across languages and cover text only. Estimating real-world
+performance requires an independent, representative evaluation for each
+language and input type.
 
 ## 🔗 References
 

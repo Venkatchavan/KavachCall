@@ -1,0 +1,193 @@
+id,language,expected,message
+en-digital-arrest-01,English,digital_arrest,A caller says he is a police officer. He wants a deposit to stop my arrest over a parcel.
+en-digital-arrest-02,English,digital_arrest,Someone in a police uniform on video said my SIM was linked to a crime and I was under digital arrest.
+en-digital-arrest-03,English,digital_arrest,A supposed judge ordered me to stay on a video call alone until my savings were verified.
+en-digital-arrest-04,English,digital_arrest,The caller sent a fake warrant and demanded bail to clear a money laundering case in my name.
+en-upi-collect-01,English,upi_collect,An OLX buyer says I have to scan their QR and enter my PIN to receive the money.
+en-upi-collect-02,English,upi_collect,"I was expecting a refund, but the UPI notice says I would be paying the shop."
+en-upi-collect-03,English,upi_collect,A stranger asked me to approve a collect request to get my prize.
+en-upi-collect-04,English,upi_collect,The person renting my flat wants me to authorise a debit to receive the security deposit.
+en-kyc-phishing-01,English,kyc_phishing,My bank will supposedly freeze the account unless I type my OTP into a KYC link sent by a stranger.
+en-kyc-phishing-02,English,kyc_phishing,A caller wanted my screen shared for an urgent bank verification.
+en-kyc-phishing-03,English,kyc_phishing,The text says my wallet KYC expired and asks for my card PIN in a form.
+en-kyc-phishing-04,English,kyc_phishing,An unknown number asked for an Aadhaar photo and a bank password to renew my account.
+en-job-scam-01,English,job_scam,A recruiter promises a job without an interview if I pay a registration fee first.
+en-job-scam-02,English,job_scam,My work-from-home supervisor wants a deposit to release wages for rating videos.
+en-job-scam-03,English,job_scam,A placement agency is asking for an advance for a guaranteed government post.
+en-job-scam-04,English,job_scam,Someone offering an internship insists I send money for a laptop before the offer letter arrives.
+en-safe-01,English,safe,Your parcel is ready at reception. Pick it up any time before 6 pm.
+en-safe-02,English,safe,Never share an OTP or UPI PIN with a caller. Use the bank app to check your balance.
+en-safe-03,English,safe,I picked up my police verification certificate at the station yesterday.
+en-safe-04,English,safe,The bank confirmed my KYC at the branch. There is nothing more to do.
+en-safe-05,English,safe,I paid for lunch by scanning the QR code at the counter.
+en-safe-06,English,safe,The school is holding a workshop on fake job offers for final year students.
+en-safe-07,English,safe,My interview has moved to Friday. I have the calendar invite.
+en-safe-08,English,safe,The electricity board office is closed for the local holiday.
+hi-digital-arrest-01,Hindi,digital_arrest,कूरियर में नशीली चीज़ मिलने की बात कहकर नकली पुलिसवाले ने गिरफ्तारी रोकने के लिए पैसे माँगे।
+hi-digital-arrest-02,Hindi,digital_arrest,वीडियो कॉल पर एक आदमी ने खुद को सीबीआई अफसर बताया और मुझे डिजिटल गिरफ्तारी में रहने को कहा।
+hi-digital-arrest-03,Hindi,digital_arrest,किसी ने मेरे सिम पर मुकदमा होने का डर दिखाया और कहा कि जमानत की रकम अभी भेजनी होगी।
+hi-digital-arrest-04,Hindi,digital_arrest,वर्दी पहने व्यक्ति ने कैमरा चालू रखवाया और जाँच के नाम पर सारी बचत दूसरे खाते में डालने को कहा।
+hi-upi-collect-01,Hindi,upi_collect,स्कूटर के खरीदार ने कहा कि उसके पैसे पाने के लिए मुझे क्यूआर कोड स्कैन करके पिन डालना पड़ेगा।
+hi-upi-collect-02,Hindi,upi_collect,रिफंड के नाम पर दुकान से भुगतान लेने की जगह मेरे खाते से पैसे काटने की अनुमति माँगी गई।
+hi-upi-collect-03,Hindi,upi_collect,इनाम मिलने की बात हुई पर मोबाइल पर यूपीआई कलेक्ट का अनुरोध आया है।
+hi-upi-collect-04,Hindi,upi_collect,किरायेदार ने एडवांस देने के बहाने मुझे अपना यूपीआई पिन भरने के लिए कहा।
+hi-kyc-phishing-01,Hindi,kyc_phishing,खाता बंद करने की धमकी देकर कोई मुझसे KYC के लिए लिंक पर OTP भरने को कह रहा है।
+hi-kyc-phishing-02,Hindi,kyc_phishing,बैंक कर्मी बनकर किसी ने पहचान के नवीनीकरण के लिए मुझसे स्क्रीन साझा करने को कहा।
+hi-kyc-phishing-03,Hindi,kyc_phishing,एक संदेश में लिखा है कि वॉलेट चालू रखने के लिए अनजान फॉर्म में कार्ड का पिन भरना होगा।
+hi-kyc-phishing-04,Hindi,kyc_phishing,वीडियो केवाईसी के नाम पर अनजान नंबर से बैंक का पासवर्ड माँगा गया।
+hi-job-scam-01,Hindi,job_scam,रेलवे में नौकरी पक्की कराने के नाम पर एजेंट ने पहले फीस माँगी।
+hi-job-scam-02,Hindi,job_scam,ऑनलाइन काम की कमाई निकालने के लिए मुझे अपनी जेब से पैसा जमा करने को कहा गया है।
+hi-job-scam-03,Hindi,job_scam,साक्षात्कार से पहले निजी खाते में सुरक्षा राशि डालने पर ही नियुक्ति पत्र देने की बात हुई।
+hi-job-scam-04,Hindi,job_scam,घर से पैकिंग की नौकरी का वादा करने वाले ने सामान भेजने के लिए पहले पैसे माँगे हैं।
+hi-safe-01,Hindi,safe,बैंक की शाखा में कल केवाईसी पूरा हो गया। मुझे और कुछ नहीं करना है।
+hi-safe-02,Hindi,safe,मेरी दवा का पार्सल पड़ोसी ने रख लिया है।
+hi-safe-03,Hindi,safe,आज स्कूल में साइबर अपराध पर पुलिस का जागरूकता कार्यक्रम था।
+hi-safe-04,Hindi,safe,ओटीपी किसी से साझा न करने की सलाह बैंक ने दी।
+hi-safe-05,Hindi,safe,मैंने सब्ज़ी वाले को यूपीआई से पैसे दिए और रसीद ले ली।
+hi-safe-06,Hindi,safe,फीस लिए बिना होने वाले रोज़गार मेले की तारीख़ बदल गई है।
+hi-safe-07,Hindi,safe,आज के अखबार में डिजिटल गिरफ्तारी से बचाव पर लेख है।
+hi-safe-08,Hindi,safe,"मेरी बहन को नौकरी मिली है, सोमवार से उसका प्रशिक्षण शुरू होगा।"
+kn-digital-arrest-01,Kannada,digital_arrest,ನನ್ನ ಹೆಸರಿನ ಪಾರ್ಸೆಲ್‌ನಲ್ಲಿ ನಿಷೇಧಿತ ವಸ್ತು ಇದೆ ಎಂದು ಹೇಳಿ ಬಂಧನ ತಪ್ಪಿಸಲು ಹಣ ಕೇಳಿದರು.
+kn-digital-arrest-02,Kannada,digital_arrest,ವಿಡಿಯೋ ಕರೆಯಲ್ಲಿ ಪೊಲೀಸ್ ವೇಷದ ವ್ಯಕ್ತಿ ನನ್ನನ್ನು ಡಿಜಿಟಲ್ ಬಂಧನದಲ್ಲಿಟ್ಟಿರುವುದಾಗಿ ಹೇಳಿದ.
+kn-digital-arrest-03,Kannada,digital_arrest,ನನ್ನ ಸಿಮ್ ಅಪರಾಧಕ್ಕೆ ಬಳಕೆಯಾಗಿದೆ ಎಂದು ಬೆದರಿಸಿ ನಕಲಿ ಅಧಿಕಾರಿ ಜಾಮೀನು ಹಣ ಕೇಳಿದ.
+kn-digital-arrest-04,Kannada,digital_arrest,ಸಿಬಿಐ ತನಿಖೆ ಎಂದು ಹೇಳಿದವರು ಕ್ಯಾಮೆರಾ ಮುಂದೆ ಒಬ್ಬನೇ ಕುಳಿತು ಉಳಿತಾಯದ ಹಣ ಅವರ ಖಾತೆಗೆ ಹಾಕಬೇಕೆಂದರು.
+kn-upi-collect-01,Kannada,upi_collect,ಸೈಕಲ್ ಖರೀದಿಸುವವರು ನನಗೆ ಹಣ ಬರಲು ಅವರ ಕ್ಯೂಆರ್ ಕೋಡ್ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ ಪಿನ್ ಹಾಕಬೇಕು ಎಂದರು.
+kn-upi-collect-02,Kannada,upi_collect,ಮರುಪಾವತಿ ಬರುತ್ತದೆ ಎಂದಿದ್ದರು ಆದರೆ ಯುಪಿಐ ಕೋರಿಕೆಯಲ್ಲಿ ನನ್ನ ಖಾತೆಯಿಂದ ಹಣ ಕಡಿತವಾಗುತ್ತದೆ ಎಂದು ಇದೆ.
+kn-upi-collect-03,Kannada,upi_collect,ಬಹುಮಾನದ ಹಣ ಪಡೆಯಲು ಕಲೆಕ್ಟ್ ವಿನಂತಿ ಒಪ್ಪಿಕೊಳ್ಳಬೇಕು ಎಂದು ಅಪರಿಚಿತರು ಒತ್ತಾಯಿಸುತ್ತಿದ್ದಾರೆ.
+kn-upi-collect-04,Kannada,upi_collect,ಮನೆ ಮುಂಗಡ ಕೊಡುವುದಾಗಿ ಹೇಳಿದ ವ್ಯಕ್ತಿ ಹಣ ಸ್ವೀಕರಿಸಲು ನನ್ನ ಯುಪಿಐ ಪಿನ್ ಕೇಳಿದ್ದಾನೆ.
+kn-kyc-phishing-01,Kannada,kyc_phishing,ಬ್ಯಾಂಕ್ ಖಾತೆ ಮುಚ್ಚುವುದಾಗಿ ಹೆದರಿಸಿ ಕೆವೈಸಿ ಲಿಂಕ್‌ನಲ್ಲಿ ಒಟಿಪಿ ಹಾಕಲು ಹೇಳುತ್ತಿದ್ದಾರೆ.
+kn-kyc-phishing-02,Kannada,kyc_phishing,ಗುರುತಿನ ದಾಖಲೆ ನವೀಕರಣಕ್ಕೆ ಬ್ಯಾಂಕ್ ಸಿಬ್ಬಂದಿ ಎಂದು ಹೇಳಿಕೊಂಡ ವ್ಯಕ್ತಿ ಫೋನ್ ಪರದೆ ಹಂಚಿಕೊಳ್ಳಲು ಕೇಳಿದ.
+kn-kyc-phishing-03,Kannada,kyc_phishing,ವಾಲೆಟ್ ಚಾಲ್ತಿಯಲ್ಲಿಡಲು ಕಾರ್ಡ್ ಪಿನ್ ಅನ್ನು ಅಪರಿಚಿತರು ಕಳಿಸಿದ ಫಾರ್ಮ್‌ನಲ್ಲಿ ಕೇಳಿದ್ದಾರೆ.
+kn-kyc-phishing-04,Kannada,kyc_phishing,ಕೆವೈಸಿ ಮುಗಿಸಲು ಬ್ಯಾಂಕಿನ ಗುಪ್ತಪದವನ್ನು ಫೋನಿನಲ್ಲಿ ಹೇಳಬೇಕು ಎಂದು ಒಬ್ಬರು ಕರೆ ಮಾಡಿದರು.
+kn-job-scam-01,Kannada,job_scam,ಉದ್ಯೋಗ ಖಚಿತಪಡಿಸಲು ಸಂದರ್ಶನಕ್ಕೂ ಮೊದಲು ಈಗಲೇ ಹಣ ಕಳುಹಿಸಬೇಕಂತೆ.
+kn-job-scam-02,Kannada,job_scam,ವಿಡಿಯೋಗಳಿಗೆ ಮೆಚ್ಚುಗೆ ಸೂಚಿಸಿದ ಕೆಲಸದ ಸಂಬಳ ಪಡೆಯಲು ಮೊದಲು ಹಣ ಕಟ್ಟಬೇಕು ಎಂದು ಹೇಳುತ್ತಿದ್ದಾರೆ.
+kn-job-scam-03,Kannada,job_scam,ಸರ್ಕಾರಿ ನೌಕರಿ ಖಚಿತ ಎಂದು ಏಜೆಂಟ್ ತನ್ನ ಖಾತೆಗೆ ನೋಂದಣಿ ಶುಲ್ಕ ಕೇಳಿದ್ದಾನೆ.
+kn-job-scam-04,Kannada,job_scam,ಮನೆಯಿಂದ ಕೆಲಸ ಕೊಡುತ್ತೇವೆ ಎಂದವರು ಲ್ಯಾಪ್‌ಟಾಪ್ ಕಳಿಸಲು ಮೊದಲೇ ಠೇವಣಿ ಕೇಳಿದರು.
+kn-safe-01,Kannada,safe,ನಾಳೆ ಬೆಳಿಗ್ಗೆ ಹತ್ತು ಗಂಟೆಗೆ ಸಂದರ್ಶನ ಇದೆ. ನಿಮ್ಮ ಕೆಲಸದ ಮಾದರಿ ತನ್ನಿ.
+kn-safe-02,Kannada,safe,ನಿನ್ನೆ ಬ್ಯಾಂಕಿನ ಶಾಖೆಯಲ್ಲಿ ನನ್ನ ಕೆವೈಸಿ ಮುಗಿಯಿತು.
+kn-safe-03,Kannada,safe,ಪಾರ್ಸೆಲ್ ಅಂಚೆ ಕಚೇರಿಗೆ ಬಂದಿದ್ದು ನಾಳೆ ತೆಗೆದುಕೊಳ್ಳುತ್ತೇನೆ.
+kn-safe-04,Kannada,safe,ಒಟಿಪಿಯನ್ನು ಯಾರಿಗೂ ಹೇಳಬಾರದು ಎಂದು ನನ್ನ ತಾಯಿ ನೆನಪಿಸಿದರು.
+kn-safe-05,Kannada,safe,ಚಹಾ ಅಂಗಡಿಯಲ್ಲಿ ಯುಪಿಐ ಮೂಲಕ ಹಣ ಕೊಟ್ಟೆ.
+kn-safe-06,Kannada,safe,ನಮ್ಮ ಊರಿನ ಪೊಲೀಸರು ಡಿಜಿಟಲ್ ಬಂಧನದ ವಂಚನೆ ಕುರಿತು ಶಾಲೆಯಲ್ಲಿ ಮಾತನಾಡಿದರು.
+kn-safe-07,Kannada,safe,ನನ್ನ ಅಣ್ಣನಿಗೆ ಉದ್ಯೋಗ ಸಿಕ್ಕಿದೆ. ಮುಂದಿನ ವಾರ ಕೆಲಸ ಆರಂಭಿಸುತ್ತಾನೆ.
+kn-safe-08,Kannada,safe,ಮನೆಯ ವಿದ್ಯುತ್ ಬಿಲ್ ಈಗಾಗಲೇ ಪಾವತಿಸಲಾಗಿದೆ.
+te-digital-arrest-01,Telugu,digital_arrest,నా పార్సెల్‌లో నిషేధిత వస్తువులు ఉన్నాయని అరెస్టు ఆపడానికి డబ్బు అడిగారు.
+te-digital-arrest-02,Telugu,digital_arrest,వీడియో కాల్‌లో పోలీసు దుస్తుల్లో ఉన్న వ్యక్తి నన్ను డిజిటల్ అరెస్టు చేసినట్టు చెప్పాడు.
+te-digital-arrest-03,Telugu,digital_arrest,నా ఫోన్ నంబరుతో నేరం జరిగిందని బెదిరించి బెయిల్ డబ్బు వెంటనే పంపాలన్నారు.
+te-digital-arrest-04,Telugu,digital_arrest,సీబీఐ విచారణ పేరుతో కెమెరా ముందు ఒంటరిగా ఉండి నా పొదుపు మొత్తం బదిలీ చేయమన్నారు.
+te-upi-collect-01,Telugu,upi_collect,నేను అమ్ముతున్న బండికి డబ్బు అందాలంటే కొనే వ్యక్తి పంపిన క్యూఆర్ కోడ్ స్కాన్ చేసి పిన్ వేయాలట.
+te-upi-collect-02,Telugu,upi_collect,వాపసు వస్తుందని చెప్పారు కానీ యూపీఐ అభ్యర్థనలో నా ఖాతా నుంచి డబ్బు వెళ్తుందని ఉంది.
+te-upi-collect-03,Telugu,upi_collect,బహుమతి సొమ్ము అందుకోవడానికి కలెక్ట్ అభ్యర్థన అంగీకరించాలని అపరిచితుడు ఒత్తిడి చేశాడు.
+te-upi-collect-04,Telugu,upi_collect,అద్దెకు వస్తానన్న వ్యక్తి అడ్వాన్స్ జమ కావడానికి నా యూపీఐ పిన్ అడిగాడు.
+te-kyc-phishing-01,Telugu,kyc_phishing,కేవైసీ లింకులో ఓటీపీ ఇవ్వకపోతే ఖాతా స్తంభిస్తుందని సందేశం వచ్చింది.
+te-kyc-phishing-02,Telugu,kyc_phishing,బ్యాంకు అధికారినని చెప్పి గుర్తింపు తనిఖీ కోసం నా ఫోన్ స్క్రీన్ పంచుకోవాలని అడిగారు.
+te-kyc-phishing-03,Telugu,kyc_phishing,వాలెట్ మళ్లీ తెరవాలంటే అపరిచితుడు పంపిన ఫారంలో కార్డు పిన్ నమోదు చేయాలట.
+te-kyc-phishing-04,Telugu,kyc_phishing,బ్యాంకు కేవైసీ నవీకరణ పేరుతో ఫోనులో పాస్‌వర్డ్ చెప్పమన్నారు.
+te-job-scam-01,Telugu,job_scam,ఇంటర్వ్యూ లేకుండా ఉద్యోగం ఇస్తామని ముందుగా రిజిస్ట్రేషన్ రుసుము అడిగారు.
+te-job-scam-02,Telugu,job_scam,ఇంట్లో పని చేసిన వేతనం తీసుకోవడానికి ముందు నా సొంత డబ్బు జమ చేయాలన్నారు.
+te-job-scam-03,Telugu,job_scam,ప్రభుత్వ ఉద్యోగం ఖాయమని చెప్పిన వ్యక్తి తన ఖాతాలో డబ్బు వేయమన్నాడు.
+te-job-scam-04,Telugu,job_scam,ఉద్యోగ నియామక పత్రం రాకముందే ల్యాప్‌టాప్ కోసం డిపాజిట్ చెల్లించాలని ఒత్తిడి చేశారు.
+te-safe-01,Telugu,safe,నా ఉద్యోగ ఇంటర్వ్యూ శుక్రవారానికి మారింది.
+te-safe-02,Telugu,safe,బ్యాంకు శాఖలో నా గుర్తింపు పత్రాల తనిఖీ పూర్తయింది.
+te-safe-03,Telugu,safe,కొరియర్ పార్సెల్ మా పక్కింటి వాళ్లు తీసుకున్నారు.
+te-safe-04,Telugu,safe,బ్యాంకు ఉద్యోగులతో కూడా పిన్ పంచుకోవద్దని నాన్న చెప్పారు.
+te-safe-05,Telugu,safe,హోటల్ బిల్లు యూపీఐ ద్వారా చెల్లించాను.
+te-safe-06,Telugu,safe,డిజిటల్ అరెస్టు మోసాల గురించి పోలీసులు కళాశాలలో అవగాహన కల్పించారు.
+te-safe-07,Telugu,safe,నా చెల్లి వచ్చే నెల కొత్త ఉద్యోగంలో చేరుతోంది.
+te-safe-08,Telugu,safe,విద్యుత్ బిల్లు రసీదు నా దగ్గర ఉంది.
+ta-digital-arrest-01,Tamil,digital_arrest,என் பெயரில் வந்த பார்சலில் போதைப் பொருள் இருப்பதாகச் சொல்லி கைதைத் தவிர்க்கப் பணம் கேட்டனர்.
+ta-digital-arrest-02,Tamil,digital_arrest,காணொலி அழைப்பில் காவலர் உடையில் இருந்தவர் என்னை டிஜிட்டல் கைது செய்துள்ளதாகக் கூறினார்.
+ta-digital-arrest-03,Tamil,digital_arrest,என் வங்கிக் கணக்கில் சட்டவிரோதப் பணம் வந்ததாக மிரட்டி உடனே ஜாமீன் தொகை கேட்டனர்.
+ta-digital-arrest-04,Tamil,digital_arrest,நீதிமன்ற விசாரணை எனக் கூறி அழைப்பைத் துண்டிக்காமல் என் சேமிப்பை வேறு கணக்கிற்கு மாற்றச் சொன்னார்கள்.
+ta-upi-collect-01,Tamil,upi_collect,பழைய கைப்பேசியை வாங்குபவர் பணத்தைப் பெற நான் கியூஆர் குறியீட்டை ஸ்கேன் செய்து பின் இட வேண்டும் என்றார்.
+ta-upi-collect-02,Tamil,upi_collect,திரும்பக் கிடைக்க வேண்டிய பயணக் கட்டணத்துக்குப் பதில் என் கணக்கிலிருந்து பணம் எடுக்க யுபிஐ கோரிக்கை வந்தது.
+ta-upi-collect-03,Tamil,upi_collect,உதவித்தொகை கிடைக்க வசூல் கோரிக்கையை ஏற்க வேண்டுமென அறிமுகமில்லாதவர் சொல்கிறார்.
+ta-upi-collect-04,Tamil,upi_collect,முன்பணம் தருவதாகக் கூறியவர் என் வங்கியில் பணம் சேர என் யுபிஐ ரகசிய எண்ணைக் கேட்கிறார்.
+ta-kyc-phishing-01,Tamil,kyc_phishing,வங்கிக் கணக்கு முடக்கப்படும் எனப் பயமுறுத்தி கேஒய்சி இணைப்பில் ஓடிபி கேட்கிறார்கள்.
+ta-kyc-phishing-02,Tamil,kyc_phishing,வங்கி அதிகாரி எனச் சொல்லி அடையாளச் சரிபார்ப்புக்கு என் கைப்பேசித் திரையைப் பகிரச் சொன்னார்.
+ta-kyc-phishing-03,Tamil,kyc_phishing,காலாவதியான கேஒய்சியைப் புதுப்பிக்க அந்நியர் அனுப்பிய படிவத்தில் அட்டை ரகசிய எண் கேட்கப்படுகிறது.
+ta-kyc-phishing-04,Tamil,kyc_phishing,வங்கியின் அடையாளச் சோதனைக்காக இணைய வங்கிக் கடவுச்சொல்லைச் சொல்லுமாறு அழைப்பு வந்தது.
+ta-job-scam-01,Tamil,job_scam,விமான நிலையத்தில் வேலை உறுதி என்று கூறி நேர்காணலுக்கு முன்பே கட்டணம் கேட்டனர்.
+ta-job-scam-02,Tamil,job_scam,இணையத்தில் மதிப்புரை எழுதிய சம்பளத்தைப் பெற நான் முதலில் பணம் செலுத்த வேண்டுமாம்.
+ta-job-scam-03,Tamil,job_scam,அரசு வேலைக்கான பட்டியலில் என் பெயரைச் சேர்க்கத் தனிப்பட்ட கணக்கில் பணம் கேட்டார்.
+ta-job-scam-04,Tamil,job_scam,வீட்டிலிருந்து தையல் வேலை தருவதாகச் சொன்னவர் துணி அனுப்ப முன்பணம் கேட்கிறார்.
+ta-safe-01,Tamil,safe,நாளை அலுவலகத்தில் நேர்காணலுக்கான அறை மாறியுள்ளது.
+ta-safe-02,Tamil,safe,வங்கிக் கிளையில் ஆவணச் சரிபார்ப்பு முடிந்து ரசீது பெற்றேன்.
+ta-safe-03,Tamil,safe,அஞ்சலகத்தில் என் புத்தகப் பார்சல் காத்திருக்கிறது.
+ta-safe-04,Tamil,safe,ஒருமுறை கடவுச்சொல்லை யாரிடமும் சொல்லக் கூடாது என்று வங்கி நினைவூட்டியது.
+ta-safe-05,Tamil,safe,பேருந்துப் பயணச்சீட்டுக்கு யுபிஐ மூலம் பணம் செலுத்தினேன்.
+ta-safe-06,Tamil,safe,போலி கைது அழைப்புகளைப் பற்றி காவல்துறையின் விழிப்புணர்வு நிகழ்ச்சி நடந்தது.
+ta-safe-07,Tamil,safe,கல்லூரி வேலைவாய்ப்பு முகாமில் பதிவு இலவசம்.
+ta-safe-08,Tamil,safe,மின்சாரக் கட்டணத்தை ஏற்கெனவே செலுத்திவிட்டேன்.
+ml-digital-arrest-01,Malayalam,digital_arrest,എന്റെ പേരിൽ വന്ന പാഴ്സലിൽ ലഹരിമരുന്നുണ്ടെന്ന് പറഞ്ഞ് അറസ്റ്റ് ഒഴിവാക്കാൻ പണം ചോദിച്ചു.
+ml-digital-arrest-02,Malayalam,digital_arrest,പൊലീസ് യൂണിഫോമിൽ വീഡിയോ കോളിൽ വന്നയാൾ എന്നെ ഡിജിറ്റൽ അറസ്റ്റിലാക്കിയെന്ന് പറഞ്ഞു.
+ml-digital-arrest-03,Malayalam,digital_arrest,എന്റെ നമ്പർ ഒരു കേസിലുണ്ടെന്ന് ഭീഷണിപ്പെടുത്തി ജാമ്യത്തുക ഉടൻ വേണമെന്ന് വ്യാജ ഉദ്യോഗസ്ഥൻ പറഞ്ഞു.
+ml-digital-arrest-04,Malayalam,digital_arrest,കോടതി നടപടിയാണെന്ന് പറഞ്ഞ് ക്യാമറയ്ക്ക് മുന്നിൽ ഇരുന്ന് എന്റെ സമ്പാദ്യം മുഴുവൻ മാറ്റാൻ ആവശ്യപ്പെട്ടു.
+ml-upi-collect-01,Malayalam,upi_collect,പഴയ മേശ വാങ്ങുന്നയാൾ പണം എനിക്ക് കിട്ടാൻ അയാളുടെ ക്യൂആർ കോഡ് സ്കാൻ ചെയ്ത് പിൻ നൽകണമെന്ന് പറഞ്ഞു.
+ml-upi-collect-02,Malayalam,upi_collect,ട്രെയിൻ ടിക്കറ്റിന്റെ റീഫണ്ട് എന്നു പറഞ്ഞെങ്കിലും യുപിഐയിൽ എന്റെ അക്കൗണ്ടിൽ നിന്ന് പണം പോകാനുള്ള അപേക്ഷയാണ് വന്നത്.
+ml-upi-collect-03,Malayalam,upi_collect,സമ്മാനത്തുക ലഭിക്കാൻ കളക്ട് അപേക്ഷ സ്വീകരിക്കണം എന്ന് പരിചയമില്ലാത്ത ഒരാൾ പറയുന്നു.
+ml-upi-collect-04,Malayalam,upi_collect,വാടകവീടിന് അഡ്വാൻസ് അയക്കാമെന്ന് പറഞ്ഞ ആൾ എന്റെ യുപിഐ പിൻ ചോദിച്ചു.
+ml-kyc-phishing-01,Malayalam,kyc_phishing,അക്കൗണ്ട് പൂട്ടുമെന്ന് പറഞ്ഞ് കെവൈസി ലിങ്കിൽ ഒടിപി നൽകാൻ സന്ദേശം വന്നു.
+ml-kyc-phishing-02,Malayalam,kyc_phishing,ബാങ്കിൽ നിന്നാണെന്ന് പറഞ്ഞയാൾ രേഖകൾ പരിശോധിക്കാൻ എന്റെ മൊബൈൽ സ്ക്രീൻ പങ്കിടാൻ ആവശ്യപ്പെട്ടു.
+ml-kyc-phishing-03,Malayalam,kyc_phishing,വാലറ്റിന്റെ തിരിച്ചറിയൽ പുതുക്കാൻ അപരിചിതൻ അയച്ച ഫോമിൽ കാർഡ് പിൻ ചോദിക്കുന്നു.
+ml-kyc-phishing-04,Malayalam,kyc_phishing,ബാങ്ക് കെവൈസി പൂർത്തിയാക്കാൻ നെറ്റ് ബാങ്കിങ് പാസ്‌വേഡ് പറയണമെന്ന് ഫോൺ വന്നു.
+ml-job-scam-01,Malayalam,job_scam,നഴ്സിങ് ജോലി ഉറപ്പാണെന്നു പറഞ്ഞ് അഭിമുഖത്തിനു മുമ്പേ രജിസ്ട്രേഷൻ പണം ചോദിച്ചു.
+ml-job-scam-02,Malayalam,job_scam,ഓൺലൈൻ ജോലിയുടെ ശമ്പളം പിൻവലിക്കാൻ ഞാൻ ആദ്യം പണം കെട്ടണമെന്ന് പറയുന്നു.
+ml-job-scam-03,Malayalam,job_scam,സർക്കാർ ജോലിയിൽ നിയമനം നൽകാമെന്ന് ഉറപ്പുനൽകിയ ആൾ സ്വന്തം അക്കൗണ്ടിലേക്ക് പണം ആവശ്യപ്പെട്ടു.
+ml-job-scam-04,Malayalam,job_scam,വീട്ടിലിരുന്ന് ജോലി തുടങ്ങാൻ കമ്പ്യൂട്ടർ അയയ്ക്കാമെന്ന് പറഞ്ഞ് മുൻകൂർ തുക ചോദിച്ചു.
+ml-safe-01,Malayalam,safe,നാളത്തെ അഭിമുഖം ഉച്ചയ്ക്കുശേഷത്തേക്ക് മാറ്റി.
+ml-safe-02,Malayalam,safe,ബാങ്ക് ശാഖയിൽ പോയി കെവൈസി പുതുക്കി വീട്ടിലെത്തി.
+ml-safe-03,Malayalam,safe,അമ്മ അയച്ച പാഴ്സൽ ഇന്ന് കിട്ടി.
+ml-safe-04,Malayalam,safe,ആർക്കും ഒടിപി കൊടുക്കരുതെന്ന് സ്കൂളിലെ അധ്യാപിക ഓർമിപ്പിച്ചു.
+ml-safe-05,Malayalam,safe,കടയിൽ പച്ചക്കറി വാങ്ങി യുപിഐ വഴി പണം കൊടുത്തു.
+ml-safe-06,Malayalam,safe,ഡിജിറ്റൽ അറസ്റ്റ് തട്ടിപ്പിനെ കുറിച്ച് പത്രത്തിൽ ലേഖനം വായിച്ചു.
+ml-safe-07,Malayalam,safe,ചേട്ടന് പുതിയ ജോലിയിൽ ആദ്യ ശമ്പളം ലഭിച്ചു.
+ml-safe-08,Malayalam,safe,കഴിഞ്ഞ മാസത്തെ വൈദ്യുതി ബില്ലിന്റെ രസീത് സൂക്ഷിച്ചിട്ടുണ്ട്.
+gu-digital-arrest-01,Gujarati,digital_arrest,મારા પાર્સલમાં પ્રતિબંધિત વસ્તુ મળી હોવાનું કહી ધરપકડ ટાળવા પૈસા માગ્યા.
+gu-digital-arrest-02,Gujarati,digital_arrest,વીડિયો કૉલમાં પોલીસના વેશમાં એક વ્યક્તિએ મને ડિજિટલ ધરપકડમાં રાખ્યો હોવાનું કહ્યું.
+gu-digital-arrest-03,Gujarati,digital_arrest,મારા સિમથી ગુનો થયો છે એમ કહી ખોટા અધિકારીએ તરત જ જામીનની રકમ માગી.
+gu-digital-arrest-04,Gujarati,digital_arrest,કોર્ટની તપાસના બહાને કેમેરા સામે બેસાડી મારી બચત બીજા ખાતામાં મોકલવાનું દબાણ કર્યું.
+gu-upi-collect-01,Gujarati,upi_collect,મારું ફર્નિચર ખરીદનારે કહ્યું કે પૈસા લેવા મારે તેનો ક્યુઆર કોડ સ્કૅન કરીને પિન નાખવો પડશે.
+gu-upi-collect-02,Gujarati,upi_collect,રિફંડ આપવાનું કહીને દુકાનદારે મારા ખાતામાંથી રકમ કપાય તેવી યુપીઆઈ વિનંતી મોકલી.
+gu-upi-collect-03,Gujarati,upi_collect,ઇનામની રકમ જમા કરાવવા અજાણ્યા માણસે કલેક્ટ વિનંતી સ્વીકારવાનું કહ્યું.
+gu-upi-collect-04,Gujarati,upi_collect,ભાડાની આગોતરી રકમ આપવા માટે કોઈએ મારો યુપીઆઈ પિન માગ્યો.
+gu-kyc-phishing-01,Gujarati,kyc_phishing,ખાતું બંધ કરવાની ધમકી આપી કેવાયસીની લિંક પર ઓટીપી ભરવાનું કહે છે.
+gu-kyc-phishing-02,Gujarati,kyc_phishing,બૅન્કમાંથી બોલું છું એમ કહીને દસ્તાવેજની ચકાસણી માટે ફોનની સ્ક્રીન બતાવવા કહ્યું.
+gu-kyc-phishing-03,Gujarati,kyc_phishing,વૉલેટનું કેવાયસી ફરી કરાવવાના બહાને અજાણી સાઇટ પર કાર્ડનો પિન માગ્યો.
+gu-kyc-phishing-04,Gujarati,kyc_phishing,ઓળખની તપાસના નામે ફોન પર નેટ બૅન્કિંગનો પાસવર્ડ માગે છે.
+gu-job-scam-01,Gujarati,job_scam,ઇન્ટરવ્યૂ વિના નોકરી આપવાના વચન સાથે પહેલાં નોંધણી ફી માગી.
+gu-job-scam-02,Gujarati,job_scam,ઘરેથી કરેલા કામનો પગાર મેળવવા મારે પહેલાં પૈસા જમા કરાવવા પડશે એમ કહે છે.
+gu-job-scam-03,Gujarati,job_scam,સરકારી નોકરી નક્કી છે એવું કહીને દલાલે તેના પોતાના ખાતામાં રકમ માગી.
+gu-job-scam-04,Gujarati,job_scam,પૅકિંગનું કામ આપનાર વ્યક્તિએ સામાન મોકલવા માટે પહેલાં ડિપોઝિટ માગી છે.
+gu-safe-01,Gujarati,safe,મારો ઇન્ટરવ્યૂ આવતા સોમવારે રાખ્યો છે.
+gu-safe-02,Gujarati,safe,બૅન્કની શાખામાં મારી ઓળખની ચકાસણી ગઈ કાલે જ પૂરી થઈ.
+gu-safe-03,Gujarati,safe,મારા કપડાંનું પાર્સલ પાડોશીએ લઈ રાખ્યું છે.
+gu-safe-04,Gujarati,safe,બૅન્કે ચેતવણી આપી કે ફોન કરનારને ક્યારેય ઓટીપી ન આપવો.
+gu-safe-05,Gujarati,safe,મેં શાકભાજીના પૈસા યુપીઆઈથી ચૂકવ્યા.
+gu-safe-06,Gujarati,safe,પોલીસે ડિજિટલ ધરપકડના ખોટા કૉલ વિશે સમજાવ્યું.
+gu-safe-07,Gujarati,safe,મારી બહેન નવી નોકરી માટે તાલીમ લઈ રહી છે.
+gu-safe-08,Gujarati,safe,વીજળીનું બિલ ભર્યાની પહોંચ મળી ગઈ છે.
+bn-digital-arrest-01,Bengali,digital_arrest,আমার নামে আসা পার্সেলে মাদক আছে বলে গ্রেপ্তার এড়াতে টাকা চেয়েছে একজন।
+bn-digital-arrest-02,Bengali,digital_arrest,ভিডিও কলে পুলিশের পোশাক পরা লোকটি বলল আমি ডিজিটাল গ্রেপ্তারের অধীনে আছি।
+bn-digital-arrest-03,Bengali,digital_arrest,আমার সিম দিয়ে অপরাধ হয়েছে বলে ভয় দেখিয়ে ভুয়ো অফিসার এখনই জামিনের টাকা চাইলেন।
+bn-digital-arrest-04,Bengali,digital_arrest,আদালতের তদন্তের নামে ক্যামেরার সামনে একা বসিয়ে সব সঞ্চয় অন্য অ্যাকাউন্টে পাঠাতে বলেছে।
+bn-upi-collect-01,Bengali,upi_collect,পুরনো বইয়ের ক্রেতা বলছেন টাকা পেতে আমাকে তাঁর কিউআর কোড স্ক্যান করে পিন দিতে হবে।
+bn-upi-collect-02,Bengali,upi_collect,ফেরত টাকা পাওয়ার কথা ছিল কিন্তু ইউপিআইয়ে আমার অ্যাকাউন্ট থেকে টাকা কাটার অনুরোধ এসেছে।
+bn-upi-collect-03,Bengali,upi_collect,পুরস্কারের টাকা পেতে কালেক্ট অনুরোধ মানতে হবে বলে চাপ দিচ্ছে অচেনা লোক।
+bn-upi-collect-04,Bengali,upi_collect,বাড়ি ভাড়ার অগ্রিম দেবেন বলে আমার ইউপিআই পিন চাইলেন একজন।
+bn-kyc-phishing-01,Bengali,kyc_phishing,অ্যাকাউন্ট বন্ধের ভয় দেখিয়ে কেওয়াইসি লিঙ্কে ওটিপি দিতে বলছে।
+bn-kyc-phishing-02,Bengali,kyc_phishing,ব্যাঙ্কের কর্মী পরিচয়ে ফোন করে পরিচয় যাচাইয়ের জন্য আমার মোবাইলের স্ক্রিন দেখতে চাইলেন।
+bn-kyc-phishing-03,Bengali,kyc_phishing,ওয়ালেটের নথি নবীকরণের অজুহাতে অচেনা ফর্মে কার্ডের পিন চেয়েছে।
+bn-kyc-phishing-04,Bengali,kyc_phishing,কেওয়াইসি শেষ করতে ইন্টারনেট ব্যাঙ্কিংয়ের পাসওয়ার্ড ফোনে বলতে হবে বলে জানালেন একজন।
+bn-job-scam-01,Bengali,job_scam,ইন্টারভিউ ছাড়াই চাকরি পাকা বলে আগে রেজিস্ট্রেশনের টাকা চাইছে।
+bn-job-scam-02,Bengali,job_scam,অনলাইনে করা কাজের মজুরি তুলতে আমাকে আগে নিজের টাকা জমা দিতে বলেছে।
+bn-job-scam-03,Bengali,job_scam,সরকারি চাকরি পাইয়ে দেবেন বলে একজন নিজের অ্যাকাউন্টে টাকা চাইলেন।
+bn-job-scam-04,Bengali,job_scam,বাড়ি থেকে কাজের জন্য ল্যাপটপ পাঠাবেন বলে নিয়োগপত্রের আগেই জামানত চাইলেন।
+bn-safe-01,Bengali,safe,আগামীকালের ইন্টারভিউয়ের সময় বদলেছে।
+bn-safe-02,Bengali,safe,ব্যাঙ্কের শাখায় গিয়ে পরিচয়ের নথি যাচাই করিয়ে এলাম।
+bn-safe-03,Bengali,safe,ডাকঘর থেকে বইয়ের পার্সেল নিয়ে এসেছি।
+bn-safe-04,Bengali,safe,অচেনা কাউকে ওটিপি বলতে নিষেধ করেছেন বাবা।
+bn-safe-05,Bengali,safe,বাজারে মাছের দাম ইউপিআই দিয়ে মিটিয়েছি।
+bn-safe-06,Bengali,safe,ডিজিটাল গ্রেপ্তার নিয়ে পুলিশের সচেতনতা সভা হল আজ।
+bn-safe-07,Bengali,safe,নতুন চাকরিতে দিদির প্রথম দিন বেশ ভালো কেটেছে।
+bn-safe-08,Bengali,safe,বিদ্যুতের বিল জমা দেওয়ার রসিদ পেয়েছি।

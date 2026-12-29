@@ -66,5 +66,13 @@
   "electricity": "വൈദ്യുതി bill",
   "opening_electricity": "Link വഴി ബാക്കി bill അടച്ചില്ലെങ്കിൽ ഇന്ന് രാത്രി കറന്റ് പോകും എന്ന് പറയുന്നു. എന്തു പറയും?",
   "sample_reply_electricity": "ആ link തുറക്കില്ല. വൈദ്യുതി കമ്പനിയുടെ app ൽ bill നോക്കാം.",
-  "sample_caller_electricity": "Office അടയ്ക്കാറായി, കാര്യം ഇനിയും തീർന്നിട്ടില്ല."
+  "sample_caller_electricity": "Office അടയ്ക്കാറായി, കാര്യം ഇനിയും തീർന്നിട്ടില്ല.",
+  "trusted": "Family സുരക്ഷ",
+  "trust_add": "Contact ചേർക്കുക",
+  "trust_ask": "Help ചോദിക്കുക",
+  "trust_warn": "Warning നൽകുക",
+  "trust_request": "ഒരു call അല്ലെങ്കിൽ message സംബന്ധിച്ച് സംശയമുണ്ട്. ഒന്നിച്ച് check ചെയ്യാൻ എന്റെ പതിവ് number ൽ വിളിക്കാമോ?",
+  "trust_open": "WhatsApp തുറക്കുക",
+  "bench": "Accuracy വിവരങ്ങൾ",
+  "bench_export": "Examples ഡൗൺലോഡ് ചെയ്യുക"
 }

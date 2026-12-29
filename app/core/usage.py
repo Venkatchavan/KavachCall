@@ -183,6 +183,16 @@ class SessionBudget:
             self.limit = settings.daily_credit_limit
             self._rate = settings.requests_per_minute
 
+    def delay_for(self, attempts: int) -> float:
+        """Estimate the wait for a batch. Each request still needs authorization."""
+        with self._lock:
+            if not 1 <= attempts <= self._rate:
+                raise LimitReached("minute")
+            excess = len(self._recent) + attempts - self._rate
+            if excess <= 0:
+                return 0.0
+            return max(0.0, self._recent[excess - 1] + 60 - self._clock())
+
     def authorize(self, *, billable: bool) -> None:
         """Reserve a request immediately before transport. Polls use only the rate limit."""
         with self._lock:
